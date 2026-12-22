@@ -107,8 +107,14 @@ using (
   or exists (
     select 1 from public.friendships f
     where f.status = 'pending'
-      and f.addressee_id = auth.uid()
+      and f.addressee_id = (select auth.uid())
       and f.requester_id = profiles.id
+  )
+  or exists (
+    select 1 from public.friendships f
+    where f.status = 'pending'
+      and f.requester_id = (select auth.uid())
+      and f.addressee_id = profiles.id
   )
 );
 
@@ -181,6 +187,24 @@ create index if not exists friendships_requester_id_idx on public.friendships(re
 create index if not exists friendships_addressee_id_idx on public.friendships(addressee_id);
 create index if not exists shared_tasks_owner_id_idx on public.shared_tasks(owner_id);
 create index if not exists shared_tasks_partner_id_idx on public.shared_tasks(partner_id);
+
+-- Enable live updates for friend requests and shared tasks.
+do $realtime_publication$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='friendships'
+  ) then
+    alter publication supabase_realtime add table public.friendships;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='shared_tasks'
+  ) then
+    alter publication supabase_realtime add table public.shared_tasks;
+  end if;
+end;
+$realtime_publication$;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', false, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
