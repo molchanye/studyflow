@@ -108,10 +108,10 @@ function savePreferences() {
 function applyPreferencesUI() {
   const root=document.documentElement;
   const accentMap={
-    terracotta:{main:'#b75f45',soft:'rgba(183,95,69,.15)'},
-    forest:{main:'#54715c',soft:'rgba(84,113,92,.15)'},
-    blue:{main:'#527a9c',soft:'rgba(82,122,156,.15)'},
-    plum:{main:'#826078',soft:'rgba(130,96,120,.15)'}
+    terracotta:{main:'#5368dc',soft:'rgba(83,104,220,.13)'},
+    forest:{main:'#218f83',soft:'rgba(33,143,131,.13)'},
+    blue:{main:'#328fc4',soft:'rgba(50,143,196,.13)'},
+    plum:{main:'#9070c2',soft:'rgba(144,112,194,.13)'}
   };
   const accent=accentMap[preferences.accent]||accentMap.terracotta;
   root.dataset.theme=preferences.theme;
