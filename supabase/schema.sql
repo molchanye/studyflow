@@ -77,7 +77,9 @@ begin
   on conflict (id) do nothing;
   return new;
 end;
-$$;
+$;
+
+revoke all on function public.handle_new_studyflow_user() from public, anon, authenticated;
 
 drop trigger if exists on_studyflow_auth_user_created on auth.users;
 create trigger on_studyflow_auth_user_created
