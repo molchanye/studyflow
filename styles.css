@@ -671,3 +671,7 @@ html[data-theme="dark"] .upload-button{background:#303b32;border-color:var(--lin
 html[data-theme="dark"] .task-name,html[data-theme="dark"] .chat-top,html[data-theme="dark"] .agent-info strong{color:var(--text)}
 html[data-theme="dark"] .page-footer,html[data-theme="dark"] .schedule-description,html[data-theme="dark"] .welcome-copy{color:#b0b4a7}
 html[data-theme="dark"] .timer-time{color:var(--text)}
+
+.community-heading-actions{display:flex;align-items:center;gap:11px;min-width:0}
+.community-heading-actions .text-button{white-space:nowrap}
+@media(max-width:620px){.community-heading-actions{width:100%;justify-content:space-between}}
