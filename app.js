@@ -1602,7 +1602,7 @@ $('#scheduleFile').addEventListener('change', async event => {
 });
 $('#clearSchedule').addEventListener('click', () => {
   scheduleEvents=[];saveSchedule();renderSchedule(scheduleEvents,[]);
-  if(pdfScheduleData){pdfScheduleData.days=[];pdfScheduleData.eventsCount=0;savePdfSchedule();}
+  pdfScheduleData=null;savePdfSchedule();
   $('#scheduleStatus').textContent='Расписание очищено'; showToast('Расписание очищено');
 });
 $('#demoSchedule').addEventListener('click', () => {
