@@ -222,10 +222,25 @@ function parsePdfSchedulePage(items,pageWidth,fileName) {
     const match=item.text.match(/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/);
     return match?{...item,start:match[1],end:match[2],column:colOf(item.x)}:null;
   }).filter(Boolean);
+  // A day's lessons can extend well below its header; split the page into timetable bands first.
+  const timeYValues=[...new Set(timeItems.map(item=>Math.round(item.y*10)/10))].sort((a,b)=>b-a);
+  const timeBands=[];
+  for(const y of timeYValues){
+    const lastBand=timeBands[timeBands.length-1];
+    if(!lastBand||lastBand[lastBand.length-1]-y>100)timeBands.push([y]);
+    else lastBand.push(y);
+  }
+  const headerYValues=[...new Set(headers.map(day=>day.y))].sort((a,b)=>b-a);
+  const bandHeaderYs=timeBands.map(band=>{
+    const center=band.reduce((sum,y)=>sum+y,0)/band.length;
+    return headerYValues.sort((a,b)=>Math.abs(a-center)-Math.abs(b-center))[0];
+  });
   const events=[];
   for(const timeItem of timeItems){
-    const header=headers.filter(day=>day.column===timeItem.column)
-      .sort((a,b)=>Math.abs(a.y-timeItem.y)-Math.abs(b.y-timeItem.y))[0];
+    const roundedY=Math.round(timeItem.y*10)/10;
+    const bandIndex=timeBands.findIndex(band=>band.includes(roundedY));
+    const targetHeaderY=bandHeaderYs[bandIndex];
+    const header=headers.find(day=>day.column===timeItem.column&&Math.abs(day.y-targetHeaderY)<0.1);
     if(!header)continue;
     const candidates=points.filter(item=>
       colOf(item.x)===timeItem.column &&
