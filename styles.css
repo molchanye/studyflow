@@ -213,3 +213,22 @@ body{font-size:15px}
   .quick-prompts button{font-size:8px}
   .chat-disclaimer{font-size:8px}
 }
+
+
+/* Импорт и просмотр школьного расписания PDF */
+.schedule-upload-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.pdf-upload-button{border-color:#5a507f;color:#c8c0ff;background:#272543}
+.pdf-upload-button:hover{background:#39335f}
+.upload-button.is-loading{opacity:.65;pointer-events:none}
+.pdf-schedule-preview{margin-top:12px;padding:12px;background:#131a2d;border:1px solid #3c4162;border-radius:10px;min-width:0}
+.pdf-preview-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:9px}
+.pdf-preview-heading strong{display:block;color:#d9dcf5;font-size:11px;overflow-wrap:anywhere}
+.pdf-preview-heading small{display:block;color:#8490ad;font-size:9px;margin-top:4px}
+#pdfScheduleText{margin:0;max-height:230px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#aab5d0;font:10px/1.65 var(--font);padding:10px;background:#0f1526;border-radius:7px;border:1px solid var(--line)}
+#clearPdfSchedule{flex-shrink:0}
+@media(max-width:620px){
+ .schedule-heading{align-items:flex-start;flex-direction:column}
+ .schedule-upload-actions{justify-content:flex-start;width:100%}
+ .pdf-preview-heading{flex-direction:column}
+ #pdfScheduleText{font-size:9px;max-height:180px}
+}
