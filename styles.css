@@ -1763,3 +1763,94 @@ html[data-theme="dark"] .auth-card h1{color:#edf1ff}
 html[data-theme="dark"] .auth-description,html[data-theme="dark"] .auth-privacy{color:#b2bdd2}
 html[data-theme="dark"] .overview-shortcut{background:#273149;color:#edf1ff;border-color:#394661}
 html[data-theme="dark"] .overview-shortcut small{color:#aab5ca}
+
+/* StudyFlow palette refinement — soft slate, muted indigo and teal */
+:root{
+  --sf-bg:#f3f6fa;--sf-surface:#fff;--sf-surface-soft:#f7f9fc;--sf-surface-tint:#edf2f8;
+  --sf-ink:#243249;--sf-muted:#68768b;--sf-subtle:#8b97aa;
+  --sf-line:#e4eaf2;--sf-line-strong:#d6dfeb;--sf-brand-deep:#435d8e;
+  --sf-teal:#3a8b81;--sf-coral:#ca826d;--sf-amber:#bd8e52;
+  --sf-shadow:0 2px 6px rgba(34,53,81,.035),0 12px 30px rgba(34,53,81,.045);
+}
+html[data-theme="dark"]{
+  --sf-bg:#161e2d;--sf-surface:#202b3d;--sf-surface-soft:#263449;--sf-surface-tint:#2b3a51;
+  --sf-ink:#edf2fb;--sf-muted:#b1bed0;--sf-subtle:#8e9db4;
+  --sf-line:#35445a;--sf-line-strong:#465770;--sf-brand-deep:#8fa5d1;
+  --sf-teal:#70b7a9;--sf-coral:#dda08c;--sf-amber:#d9ae75;
+}
+html,body{background:var(--sf-bg);color:var(--sf-ink)}
+.brand-mark{background:linear-gradient(135deg,var(--accent),var(--sf-teal));box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 18%,transparent)}
+.button-primary,.messenger-form button{background:var(--accent);border-color:var(--accent)}
+.button-primary:hover,.messenger-form button:hover{filter:brightness(.96)}
+/* AI agent selector and quick actions: slightly more compact */
+#assistants .agent-item{min-height:66px;padding:11px 14px;gap:11px}
+#assistants .agent-avatar{width:36px;height:36px;min-width:36px;font-size:15px}
+#assistants .agent-info strong{font-size:12px}
+#assistants .agent-info small{font-size:10px}
+#assistants .quick-prompts{gap:7px;padding:11px}
+#assistants .quick-prompts button{min-height:64px;padding:11px 13px;font-size:12px;line-height:1.35}
+@media(max-width:640px){
+  #assistants .agent-item{min-height:59px;padding:9px 11px}
+  #assistants .agent-avatar{width:33px;height:33px;min-width:33px}
+  #assistants .quick-prompts{gap:7px;padding:9px}
+  #assistants .quick-prompts button{min-height:53px;padding:9px 11px;font-size:11.5px}
+}
+/* Friend-to-friend mini messenger */
+.messenger-area{margin-top:20px;padding-top:19px;border-top:1px solid var(--sf-line)}
+.messenger-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:12px}
+.messenger-heading .community-card-heading{margin:0 0 5px}
+.messenger-heading h3{margin:0;color:var(--sf-ink);font:750 18px/1.3 var(--display)}
+.messenger-heading p{margin:0;color:var(--sf-muted);font-size:11px;line-height:1.5;text-align:right}
+.messenger-layout{display:grid;grid-template-columns:minmax(205px,.72fr) minmax(0,1.55fr);gap:12px;min-width:0}
+.messenger-contact-pane,.messenger-conversation{min-width:0;background:var(--sf-surface-soft);border:1px solid var(--sf-line);border-radius:15px;overflow:hidden}
+.messenger-contact-pane{padding:12px}
+.messenger-pane-label{margin:0 0 9px;color:var(--sf-muted);font-size:9px;font-weight:800;letter-spacing:1.15px}
+.messenger-contacts{display:grid;gap:7px;max-height:370px;overflow-y:auto}
+.messenger-contacts .person-row{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid var(--sf-line);border-radius:11px;background:var(--sf-surface)}
+.messenger-contacts .person-avatar{width:32px;height:32px;min-width:32px}
+.messenger-contacts .person-meta{min-width:0;flex:1}
+.messenger-contacts .person-meta strong{font-size:11px;color:var(--sf-ink)}
+.messenger-contacts .person-meta small{font-size:9px;color:var(--sf-muted)}
+.messenger-contacts .person-actions{margin-left:auto}
+.messenger-contacts .person-actions button,.friends-list .person-actions button[data-friend-message-open]{padding:6px 8px;border:1px solid var(--sf-line-strong);border-radius:8px;background:var(--sf-surface-soft);color:var(--sf-brand-deep);font-size:9px;font-weight:750;white-space:nowrap}
+.messenger-contact-row.is-current{border-color:var(--accent);background:var(--sf-surface-tint)}
+.messenger-contact-row.is-current .person-actions button{background:var(--sf-brand);color:#fff;border-color:var(--sf-brand)}
+.messenger-conversation{display:flex;flex-direction:column;min-height:390px}
+.messenger-conversation-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;background:var(--sf-surface);border-bottom:1px solid var(--sf-line)}
+.messenger-conversation-head strong{display:block;color:var(--sf-ink);font-size:12px}
+.messenger-conversation-head small{display:block;margin-top:3px;color:var(--sf-muted);font-size:9px}
+#friendMessageStatus{color:var(--sf-muted);font-size:9px}
+.messenger-messages{display:flex;flex-direction:column;align-items:stretch;gap:8px;flex:1;height:300px;min-height:250px;max-height:390px;overflow:auto;padding:13px;background:var(--sf-surface-soft);overscroll-behavior:contain}
+.messenger-empty{align-self:center;margin:auto;color:var(--sf-muted);font-size:11px;line-height:1.6;text-align:center;padding:15px}
+.friend-message-bubble{display:grid;gap:4px;max-width:min(82%,440px);padding:9px 12px;border:1px solid var(--sf-line);border-radius:13px;background:var(--sf-surface);color:var(--sf-ink);overflow-wrap:anywhere}
+.friend-message-bubble p{margin:0;white-space:pre-wrap;font-size:12px;line-height:1.5}
+.friend-message-bubble time{justify-self:end;font-size:9px;color:var(--sf-muted)}
+.friend-message-bubble.is-own{align-self:flex-end;background:var(--accent);border-color:var(--accent);color:#fff}
+.friend-message-bubble.is-own time{color:rgba(255,255,255,.78)}
+.friend-message-bubble.is-other{align-self:flex-start}
+.messenger-form{display:flex;align-items:center;gap:8px;padding:10px;background:var(--sf-surface);border-top:1px solid var(--sf-line)}
+.messenger-form input{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--sf-line-strong);border-radius:10px;background:var(--sf-surface-soft);color:var(--sf-ink);font:inherit;font-size:12px;outline:none}
+.messenger-form input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--sf-brand-soft)}
+.messenger-form input:disabled{opacity:.65}
+.messenger-form button{height:40px;padding:0 14px;border:1px solid var(--accent);border-radius:10px;color:#fff;font-size:11px;font-weight:750;white-space:nowrap}
+.messenger-form button:disabled{opacity:.45;cursor:not-allowed}
+.messenger-footnote{margin:0;padding:0 12px 9px;color:var(--sf-muted);font-size:9px;line-height:1.5;background:var(--sf-surface)}
+html[data-theme="dark"] .messenger-contact-pane,html[data-theme="dark"] .messenger-conversation{background:var(--sf-surface-soft);border-color:var(--sf-line)}
+html[data-theme="dark"] .messenger-contacts .person-row,html[data-theme="dark"] .messenger-conversation-head,
+html[data-theme="dark"] .messenger-form,html[data-theme="dark"] .messenger-footnote{background:#202b3d;border-color:var(--sf-line)}
+html[data-theme="dark"] .messenger-messages{background:#1b2638}
+html[data-theme="dark"] .messenger-form input{background:#182335;color:#edf2fb;border-color:var(--sf-line-strong)}
+html[data-theme="dark"] .messenger-contacts .person-meta strong,html[data-theme="dark"] .messenger-conversation-head strong{color:#edf2fb}
+@media(max-width:700px){
+  .messenger-heading{align-items:flex-start;flex-direction:column}
+  .messenger-heading p{text-align:left}
+  .messenger-layout{grid-template-columns:1fr}
+  .messenger-contacts{grid-template-columns:1fr 1fr;max-height:176px}
+  .messenger-conversation{min-height:340px}
+  .messenger-messages{height:260px;min-height:220px}
+}
+@media(max-width:390px){
+  .messenger-contacts{grid-template-columns:1fr}
+  .messenger-form{align-items:stretch}
+  .messenger-form button{padding:0 10px}
+}
