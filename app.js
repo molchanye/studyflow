@@ -357,6 +357,17 @@ function parsePdfSchedulePage(items,pageWidth,fileName,pageText='') {
       .filter((day,index,all)=>all.findIndex(other=>other.date===day.date)===index)
   };
 }
+async function destroyPdfLoadingTask(loadingTask,pdf) {
+  try {
+    if(typeof loadingTask?.destroy==='function'){
+      await loadingTask.destroy();
+    }else if(typeof pdf?.cleanup==='function'){
+      await pdf.cleanup();
+    }
+  }catch(error){
+    console.warn('PDF.js cleanup failed:',error);
+  }
+}
 async function extractTextFromPdf(file,onProgress=()=>{}) {
   const pdfjs=await loadPdfJs();
   const bytes=new Uint8Array(await file.arrayBuffer());
@@ -367,7 +378,7 @@ async function extractTextFromPdf(file,onProgress=()=>{}) {
     if(progress?.total)onProgress(Math.round(progress.loaded/progress.total*100));
   };
   const pdf=await loadingTask.promise;
-  if(pdf.numPages>30){await pdf.destroy();throw new Error('В файле больше 30 страниц. Выбери только страницы с расписанием.');}
+  if(pdf.numPages>30){await destroyPdfLoadingTask(loadingTask,pdf);throw new Error('В файле больше 30 страниц. Выбери только страницы с расписанием.');}
   try{
     const pageLines=[],allEvents=[],allDays=[];
     let totalTextItems=0,totalTimeItems=0,totalHeaders=0;
@@ -395,7 +406,7 @@ async function extractTextFromPdf(file,onProgress=()=>{}) {
       throw new Error('Текст PDF извлечён ('+totalTextItems+' фрагментов, '+totalTimeItems+' интервалов времени, '+totalHeaders+' заголовков дней), но занятия не сопоставлены. Проверь, что в документе дни и время расположены в колонках.');
     }
     return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays,textItems:totalTextItems};
-  }finally{await pdf.destroy();}
+  }finally{await destroyPdfLoadingTask(loadingTask,pdf);}
 }
 function loadChatHistory() {
   const empty = { tutor: [], planner: [], deadline: [], focus: [] };
