@@ -2,6 +2,7 @@ const $ = (selector) => document.querySelector(selector);
 const STORAGE_KEY = 'studyflow.tasks.v1';
 const SCHEDULE_STORAGE_KEY = 'studyflow.schedule.v1';
 const SCHEDULE_PDF_STORAGE_KEY = 'studyflow.schedule.pdf.v1';
+const PDF_IMPORT_BUILD = '2026.12.22-r4';
 const CHAT_STORAGE_KEY = 'studyflow.chat.v1';
 const PREFERENCES_STORAGE_KEY = 'studyflow.preferences.v1';
 const DEFAULT_PREFERENCES = { theme:'light', accent:'terracotta', fontScale:1, density:'comfortable', focusMinutes:25, breakMinutes:5, reduceMotion:false };
@@ -357,17 +358,6 @@ function parsePdfSchedulePage(items,pageWidth,fileName,pageText='') {
       .filter((day,index,all)=>all.findIndex(other=>other.date===day.date)===index)
   };
 }
-async function destroyPdfLoadingTask(loadingTask,pdf) {
-  try {
-    if(typeof loadingTask?.destroy==='function'){
-      await loadingTask.destroy();
-    }else if(typeof pdf?.cleanup==='function'){
-      await pdf.cleanup();
-    }
-  }catch(error){
-    console.warn('PDF.js cleanup failed:',error);
-  }
-}
 async function extractTextFromPdf(file,onProgress=()=>{}) {
   const pdfjs=await loadPdfJs();
   const bytes=new Uint8Array(await file.arrayBuffer());
@@ -378,7 +368,7 @@ async function extractTextFromPdf(file,onProgress=()=>{}) {
     if(progress?.total)onProgress(Math.round(progress.loaded/progress.total*100));
   };
   const pdf=await loadingTask.promise;
-  if(pdf.numPages>30){await destroyPdfLoadingTask(loadingTask,pdf);throw new Error('В файле больше 30 страниц. Выбери только страницы с расписанием.');}
+  if(pdf.numPages>30){throw new Error('В файле больше 30 страниц. Выбери только страницы с расписанием.');}
   try{
     const pageLines=[],allEvents=[],allDays=[];
     let totalTextItems=0,totalTimeItems=0,totalHeaders=0;
@@ -406,7 +396,7 @@ async function extractTextFromPdf(file,onProgress=()=>{}) {
       throw new Error('Текст PDF извлечён ('+totalTextItems+' фрагментов, '+totalTimeItems+' интервалов времени, '+totalHeaders+' заголовков дней), но занятия не сопоставлены. Проверь, что в документе дни и время расположены в колонках.');
     }
     return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays,textItems:totalTextItems};
-  }finally{await destroyPdfLoadingTask(loadingTask,pdf);}
+  }
 }
 function loadChatHistory() {
   const empty = { tutor: [], planner: [], deadline: [], focus: [] };
@@ -1351,19 +1341,19 @@ $('#schedulePdfFile').addEventListener('change', async event => {
   const label = document.querySelector('label[for="schedulePdfFile"]');
   const previousLabel = label?.textContent || '↑ Загрузить PDF';
   if (label) { label.textContent = 'Читаю PDF…'; label.classList.add('is-loading'); }
-  $('#scheduleStatus').textContent = 'Извлечение текста из PDF…';
+  $('#scheduleStatus').textContent = 'PDF-импорт '+PDF_IMPORT_BUILD+': открываю файл…';
   try {
     const result=await extractTextFromPdf(file,percent=>{
-      $('#scheduleStatus').textContent='Читаю PDF… '+percent+'%';
+      $('#scheduleStatus').textContent='PDF-импорт '+PDF_IMPORT_BUILD+': читаю '+percent+'%';
     });
     scheduleEvents=result.events;saveSchedule();
     pdfScheduleData={name:file.name,pages:result.pages,eventsCount:result.events.length,days:result.days,uploadedAt:new Date().toISOString(),text:result.text};
     savePdfSchedule();renderSchedule(scheduleEvents,result.days);renderPdfSchedulePreview();
-    $('#scheduleStatus').textContent='Загружено занятий: '+result.events.length+' · '+result.pages+' стр.';
+    $('#scheduleStatus').textContent='PDF-импорт '+PDF_IMPORT_BUILD+': загружено занятий: '+result.events.length+' · '+result.pages+' стр.';
     showToast('Распознано занятий: '+result.events.length);
   } catch (error) {
     console.error('PDF schedule import failed:', error);
-    $('#scheduleStatus').textContent='Ошибка PDF: '+String(error.message||'неизвестная ошибка').slice(0,140);
+    $('#scheduleStatus').textContent='Ошибка PDF ['+PDF_IMPORT_BUILD+']: '+String(error.message||'неизвестная ошибка').slice(0,140);
     showToast(error.message || 'Не удалось прочитать PDF');
   } finally {
     if (label) { label.textContent = previousLabel; label.classList.remove('is-loading'); }
