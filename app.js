@@ -33,7 +33,7 @@ let selectedAgent = 'tutor';
 let timerSeconds = 25 * 60;
 let timerDurationSeconds = 25 * 60;
 let timerHandle = null;
-let focusCount = 0;
+let focusCount = Number(localStorage.getItem(`studyflow.focus.${localDate()}`) || 0);
 let toastHandle = null;
 let localEngine = null;
 let localEngineLoading = null;
@@ -137,6 +137,7 @@ function renderTasks() {
 function openTaskForm(task = null) {
   editingTaskId = task ? task.id : null;
   $('#taskForm').classList.remove('hidden');
+  $('#taskDate').min = task?.due && task.due < localDate() ? task.due : localDate();
   $('#taskTitle').value = task?.title || '';
   $('#taskSubject').value = task?.subject || '';
   $('#taskDate').value = task?.due || '';
@@ -148,6 +149,7 @@ function closeTaskForm() {
   editingTaskId = null;
   $('#taskForm').classList.add('hidden');
   $('#taskForm').reset();
+  $('#taskDate').min = localDate();
   $('#saveTaskButton').textContent = 'Сохранить задачу';
 }
 $('#showAddTask').addEventListener('click', openTaskForm);
@@ -156,13 +158,14 @@ $('#cancelTask').addEventListener('click', closeTaskForm);
 $('#taskForm').addEventListener('submit', event => {
   event.preventDefault();
   const title = $('#taskTitle').value.trim(); if (!title) return;
+  const wasEditing = Boolean(editingTaskId);
   const record = { title, subject: $('#taskSubject').value.trim(), due: $('#taskDate').value, priority: $('#taskPriority').value };
   if (editingTaskId) {
     tasks = tasks.map(task => task.id === editingTaskId ? { ...task, ...record } : task);
   } else {
     tasks.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), ...record, done:false });
   }
-  saveTasks(); renderTasks(); closeTaskForm(); showToast(editingTaskId ? 'Задача обновлена' : 'Задача добавлена');
+  saveTasks(); renderTasks(); closeTaskForm(); showToast(wasEditing ? 'Задача обновлена' : 'Задача добавлена');
 });
 $('#taskList').addEventListener('change', event => {
   const id = event.target.dataset.check; if (!id) return;
@@ -192,7 +195,7 @@ $('#taskFilters').addEventListener('click', event => {
   renderTasks();
 });
 $('#exportTasks').addEventListener('click', () => {
-  const backup = { app: 'StudyFlow', exportedAt: new Date().toISOString(), tasks };
+  const backup = { app: 'StudyFlow', exportedAt: new Date().toISOString(), tasks, scheduleEvents };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type:'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -217,6 +220,11 @@ $('#importTasksFile').addEventListener('change', async event => {
     }));
     if (!valid.length && incoming.length) throw new Error('В файле нет корректных задач');
     tasks = valid; saveTasks(); renderTasks();
+    if (Array.isArray(parsed.scheduleEvents)) {
+      scheduleEvents = parsed.scheduleEvents.filter(item => item && typeof item.title === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date || '')).slice(0,500);
+      saveSchedule(); renderSchedule(scheduleEvents);
+      $('#scheduleStatus').textContent = `Восстановлено событий: ${scheduleEvents.length}`;
+    }
     showToast(`Импортировано задач: ${valid.length}`);
   } catch (error) {
     showToast(error.message || 'Не удалось прочитать резервную копию');
@@ -290,7 +298,7 @@ $('#timerStart').addEventListener('click', () => {
   $('#timerStart').textContent = 'Пауза'; $('#timerHint').textContent = 'Сосредоточься на одной задаче. Ты справишься.';
   timerHandle = setInterval(() => {
     timerSeconds--; updateTimer();
-    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds === 25*60) { focusCount++; $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
+    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds === 25*60) { focusCount++; localStorage.setItem(`studyflow.focus.${localDate()}`, String(focusCount)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
   }, 1000);
 });
 $('#timerBreak').addEventListener('click', () => {
@@ -496,6 +504,11 @@ document.querySelectorAll('[data-prompt]').forEach(button => {
 });
 
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => $('#sidebar').classList.remove('open')));
+document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => {
+  $('#sidebar').classList.remove('open');
+  document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
+}));
 $('#taskDate').min = localDate();
-updateDate(); renderTasks(); renderSchedule(scheduleEvents); updateTimer(); checkWebGPU();
+updateDate(); renderTasks(); renderSchedule(scheduleEvents); updateTimer();
+$('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
+checkWebGPU();
