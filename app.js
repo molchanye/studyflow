@@ -4,7 +4,7 @@ const SCHEDULE_STORAGE_KEY = 'studyflow.schedule.v1';
 const SCHEDULE_PDF_STORAGE_KEY = 'studyflow.schedule.pdf.v1';
 const CHAT_STORAGE_KEY = 'studyflow.chat.v1';
 const PREFERENCES_STORAGE_KEY = 'studyflow.preferences.v1';
-const DEFAULT_PREFERENCES = { theme:'dark', accent:'violet', fontScale:1, density:'comfortable', focusMinutes:25, breakMinutes:5, reduceMotion:false };
+const DEFAULT_PREFERENCES = { theme:'light', accent:'terracotta', fontScale:1, density:'comfortable', focusMinutes:25, breakMinutes:5, reduceMotion:false };
 const AGENTS = {
   tutor: {
     name: 'Репетитор', title: 'Репетитор на связи',
@@ -78,7 +78,7 @@ function normalizePreferences(value = {}) {
   const valid = value && typeof value === 'object' ? value : {};
   return {
     theme:['dark','light','system'].includes(valid.theme) ? valid.theme : DEFAULT_PREFERENCES.theme,
-    accent:['violet','blue','teal','rose'].includes(valid.accent) ? valid.accent : DEFAULT_PREFERENCES.accent,
+    accent:['terracotta','forest','blue','plum'].includes(valid.accent) ? valid.accent : DEFAULT_PREFERENCES.accent,
     fontScale:Math.min(1.2,Math.max(0.9,Number(valid.fontScale)||1)),
     density:['comfortable','compact'].includes(valid.density) ? valid.density : DEFAULT_PREFERENCES.density,
     focusMinutes:Math.min(90,Math.max(10,Math.round(Number(valid.focusMinutes)||25))),
@@ -99,10 +99,10 @@ function savePreferences() {
 function applyPreferencesUI() {
   const root=document.documentElement;
   const accentMap={
-    violet:{main:'#8e83ff',soft:'rgba(142,131,255,.18)'},
-    blue:{main:'#62a8ff',soft:'rgba(98,168,255,.18)'},
-    teal:{main:'#55c9b8',soft:'rgba(85,201,184,.18)'},
-    rose:{main:'#f084ad',soft:'rgba(240,132,173,.18)'}
+    terracotta:{main:'#b75f45',soft:'rgba(183,95,69,.15)'},
+    forest:{main:'#54715c',soft:'rgba(84,113,92,.15)'},
+    blue:{main:'#527a9c',soft:'rgba(82,122,156,.15)'},
+    plum:{main:'#826078',soft:'rgba(130,96,120,.15)'}
   };
   const accent=accentMap[preferences.accent]||accentMap.violet;
   root.dataset.theme=preferences.theme;
@@ -164,51 +164,85 @@ function renderPdfSchedulePreview() {
 }
 async function loadPdfJs() {
   if(!pdfjsModulePromise){
-    pdfjsModulePromise=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs')
-      .then(pdfjs=>{pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';return pdfjs;})
-      .catch(error=>{pdfjsModulePromise=null;throw new Error('Не удалось загрузить PDF.js: '+(error.message||error));});
+    pdfjsModulePromise=(async()=>{
+      const cdns=[
+        {
+          module:'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs',
+          worker:'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs'
+        },
+        {
+          module:'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.mjs',
+          worker:'https://unpkg.com/pdfjs-dist@6.5.438/build/pdf.worker.mjs'
+        }
+      ];
+      let lastError=null;
+      for(const source of cdns){
+        try{
+          const pdfjs=await import(source.module);
+          pdfjs.GlobalWorkerOptions.workerSrc=source.worker;
+          return pdfjs;
+        }catch(error){
+          lastError=error;
+          console.warn('PDF.js CDN failed:',source.module,error);
+        }
+      }
+      throw new Error('Не удалось загрузить PDF.js с двух CDN. Проверь интернет или блокировщик контента. '+(lastError?.message||''));
+    })().catch(error=>{
+      pdfjsModulePromise=null;
+      throw error;
+    });
   }
   return pdfjsModulePromise;
 }
 function pdfPageToLines(items) {
   const rows=[];
-  for(const item of items){
+  for(const item of items||[]){
     const value=typeof item.str==='string'?item.str.trim():'';
     if(!value)continue;
-    const x=Number(item.transform?.[4]||0),y=Number(item.transform?.[5]||0);
-    let row=rows.find(candidate=>Math.abs(candidate.y-y)<=2.8);
+    const x=Number(item.transform?.[4]||0);
+    const y=Number(item.transform?.[5]||0);
+    let row=rows.find(candidate=>Math.abs(candidate.y-y)<=3.4);
     if(!row){row={y,items:[]};rows.push(row);}
     row.items.push({x,value});
   }
   return rows.sort((a,b)=>b.y-a.y)
-    .map(row=>row.items.sort((a,b)=>a.x-b.x).map(item=>item.value).join('  ').replace(/\s+/g,' ').trim())
+    .map(row=>row.items.sort((a,b)=>a.x-b.x).map(item=>item.value).join(' ').replace(/\s+/g,' ').trim())
     .filter(Boolean);
 }
-function parsePdfSchedulePage(items,pageWidth,fileName) {
-  const dayPattern=/(понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[,\s]+(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i;
+function parsePdfSchedulePage(items,pageWidth,fileName,pageText='') {
+  const dayPattern=/(понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[,\s]+(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/ig;
+  const timePattern=/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/;
   const months={января:1,февраля:2,марта:3,апреля:4,мая:5,июня:6,июля:7,августа:8,сентября:9,октября:10,ноября:11,декабря:12};
-  const points=(items||[]).map(item=>({
+  const source=(items||[]).map((item,index)=>({
+    index,
     text:String(item.str||'').replace(/\s+/g,' ').trim(),
     x:Number(item.transform?.[4]||0),
-    y:Number(item.transform?.[5]||0)
+    y:Number(item.transform?.[5]||0),
+    width:Math.max(0,Number(item.width)||0)
   })).filter(item=>item.text);
+  const yearMatch=(String(fileName||'')+' '+String(pageText||'')).match(/(?:19|20)\d{2}/);
+  const year=yearMatch?Number(yearMatch[0]):new Date().getFullYear();
+  const columnOf=x=>Math.min(2,Math.max(0,Math.floor((x/Math.max(pageWidth,1))*3)));
   const rows=[];
-  for(const item of points){
-    let row=rows.find(candidate=>Math.abs(candidate.y-item.y)<=2.8);
+  for(const item of source){
+    let row=rows.find(candidate=>Math.abs(candidate.y-item.y)<=3.8);
     if(!row){row={y:item.y,items:[]};rows.push(row);}
     row.items.push(item);
   }
-  const yearMatch=String(fileName||'').match(/(?:19|20)\d{2}/);
-  const year=yearMatch?Number(yearMatch[0]):new Date().getFullYear();
-  const colOf=x=>Math.min(2,Math.max(0,Math.floor((x/Math.max(pageWidth,1))*3)));
+
+  // Read each day label independently inside its own visual column.
   const headers=[];
   for(const row of rows){
     for(let column=0;column<3;column++){
-      const rowItems=row.items.filter(item=>colOf(item.x)===column).sort((a,b)=>a.x-b.x);
-      const match=rowItems.map(item=>item.text).join(' ').match(dayPattern);
+      const columnItems=row.items.filter(item=>columnOf(item.x+item.width/2)===column).sort((a,b)=>a.x-b.x);
+      if(!columnItems.length)continue;
+      const combined=columnItems.map(item=>item.text).join(' ');
+      dayPattern.lastIndex=0;
+      const match=dayPattern.exec(combined);
       if(!match)continue;
       const month=months[match[3].toLocaleLowerCase('ru')];
-      const date=year+'-'+String(month).padStart(2,'0')+'-'+String(Number(match[2])).padStart(2,'0');
+      const dayNumber=Number(match[2]);
+      const date=year+'-'+String(month).padStart(2,'0')+'-'+String(dayNumber).padStart(2,'0');
       const dateObject=dateFromISO(date);
       headers.push({
         date,
@@ -219,82 +253,143 @@ function parsePdfSchedulePage(items,pageWidth,fileName) {
       });
     }
   }
-  const timeItems=points.map(item=>{
-    const match=item.text.match(/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/);
-    return match?{...item,start:match[1],end:match[2],column:colOf(item.x)}:null;
-  }).filter(Boolean);
-  // A day's lessons can extend well below its header; split the page into timetable bands first.
-  const timeYValues=[...new Set(timeItems.map(item=>Math.round(item.y*10)/10))].sort((a,b)=>b-a);
+
+  const timeItems=source.map(item=>{
+    const match=item.text.match(timePattern);
+    if(!match)return null;
+    const end=match.index+match[0].length;
+    return {
+      ...item,
+      start:match[1],
+      end:match[2],
+      column:columnOf(item.x+item.width/2),
+      inlineTail:item.text.slice(end).trim()
+    };
+  }).filter(Boolean).sort((a,b)=>b.y-a.y);
+
+  // The PDF has two timetable rows separated by a large blank gutter.
+  // Cluster lesson anchors by their vertical positions, not exact header coordinates.
+  const uniqueY=[...new Set(timeItems.map(item=>Math.round(item.y*10)/10))].sort((a,b)=>b-a);
   const timeBands=[];
-  for(const y of timeYValues){
-    const lastBand=timeBands[timeBands.length-1];
-    if(!lastBand||lastBand[lastBand.length-1]-y>100)timeBands.push([y]);
-    else lastBand.push(y);
+  for(const y of uniqueY){
+    const band=timeBands[timeBands.length-1];
+    if(!band||band[band.length-1]-y>75)timeBands.push([y]);
+    else band.push(y);
   }
-  const headerYValues=[...new Set(headers.map(day=>day.y))].sort((a,b)=>b-a);
-  const bandHeaderYs=timeBands.map(band=>{
-    const center=band.reduce((sum,y)=>sum+y,0)/band.length;
-    return headerYValues.sort((a,b)=>Math.abs(a-center)-Math.abs(b-center))[0];
-  });
+  const headerBands=[];
+  for(const header of headers){
+    let band=headerBands.find(candidate=>Math.abs(candidate[0].y-header.y)<=10);
+    if(!band){band=[];headerBands.push(band);}
+    band.push(header);
+  }
+  const bandCenters=timeBands.map(band=>band.reduce((sum,y)=>sum+y,0)/band.length);
+  const headerCenters=headerBands.map(band=>band.reduce((sum,header)=>sum+header.y,0)/band.length);
   const events=[];
   for(const timeItem of timeItems){
     const roundedY=Math.round(timeItem.y*10)/10;
-    const bandIndex=timeBands.findIndex(band=>band.includes(roundedY));
-    const targetHeaderY=bandHeaderYs[bandIndex];
-    const header=headers.find(day=>day.column===timeItem.column&&Math.abs(day.y-targetHeaderY)<0.1);
+    const timeBandIndex=timeBands.findIndex(band=>band.includes(roundedY));
+    if(timeBandIndex<0||!headerBands.length)continue;
+    let headerBandIndex=0;
+    for(let i=1;i<headerCenters.length;i++){
+      if(Math.abs(headerCenters[i]-bandCenters[timeBandIndex])<Math.abs(headerCenters[headerBandIndex]-bandCenters[timeBandIndex]))headerBandIndex=i;
+    }
+    const header=headerBands[headerBandIndex].find(day=>day.column===timeItem.column);
     if(!header)continue;
-    const candidates=points.filter(item=>
-      colOf(item.x)===timeItem.column &&
-      !/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/.test(item.text) &&
-      Math.abs(item.y-timeItem.y)<=9.5 &&
-      !dayPattern.test(item.text)
-    );
+
+    const sameBandTimes=timeItems.filter(other=>{
+      const otherY=Math.round(other.y*10)/10;
+      return timeBands[timeBandIndex].includes(otherY)&&other.column===timeItem.column;
+    });
+    const candidateItems=source.filter(item=>{
+      if(item.index===timeItem.index||timePattern.test(item.text))return false;
+      dayPattern.lastIndex=0;
+      if(dayPattern.test(item.text))return false;
+      if(columnOf(item.x+item.width/2)!==timeItem.column)return false;
+      return Math.abs(item.y-timeItem.y)<=14;
+    });
+    const assigned=candidateItems.filter(item=>{
+      const nearest=sameBandTimes.reduce((best,other)=>{
+        const distance=Math.abs(other.y-item.y);
+        return distance<best.distance?{item:other,distance}:{...best};
+      },{item:null,distance:Infinity});
+      return nearest.item?.index===timeItem.index;
+    });
     const titleRows=[];
-    for(const item of candidates){
-      let row=titleRows.find(candidate=>Math.abs(candidate.y-item.y)<=2.8);
+    for(const item of assigned){
+      let row=titleRows.find(candidate=>Math.abs(candidate.y-item.y)<=3.8);
       if(!row){row={y:item.y,items:[]};titleRows.push(row);}
       row.items.push(item);
     }
-    const note=candidates.some(item=>/^КР\.?$/i.test(item.text))?'КР':'';
-    const title=titleRows.sort((a,b)=>b.y-a.y)
-      .map(row=>row.items.filter(item=>!/^КР\.?$/i.test(item.text))
-        .sort((a,b)=>a.x-b.x).map(item=>item.text).join(' '))
-      .join(' ').replace(/\s+/g,' ').trim();
+    const note=assigned.some(item=>/^КР\.?$/i.test(item.text))?'КР':'';
+    const titleParts=[];
+    if(timeItem.inlineTail)titleParts.push(timeItem.inlineTail);
+    for(const row of titleRows.sort((a,b)=>b.y-a.y)){
+      const text=row.items.sort((a,b)=>a.x-b.x)
+        .map(item=>item.text)
+        .filter(value=>!/^КР\.?$/i.test(value))
+        .join(' ')
+        .trim();
+      if(text&&!titleParts.includes(text))titleParts.push(text);
+    }
+    const title=titleParts.join(' ').replace(/\s+/g,' ').trim();
     if(!title)continue;
     events.push({
       id:header.date+'-'+timeItem.start,
-      title:title+(note?' · '+note:''),
-      date:header.date,dayName:header.dayName,dateLabel:header.dateLabel,
-      time:timeItem.start+'–'+timeItem.end,startTime:timeItem.start,endTime:timeItem.end,
-      note,stamp:header.date+'T'+timeItem.start
+      title:title+(note?' · КР':''),
+      date:header.date,
+      dayName:header.dayName,
+      dateLabel:header.dateLabel,
+      time:timeItem.start+'–'+timeItem.end,
+      startTime:timeItem.start,
+      endTime:timeItem.end,
+      note,
+      stamp:header.date+'T'+timeItem.start
     });
   }
-  return {events,days:headers.map(({date,dayName,dateLabel})=>({date,dayName,dateLabel}))};
+  return {
+    events,
+    days:headers.map(({date,dayName,dateLabel})=>({date,dayName,dateLabel}))
+      .filter((day,index,all)=>all.findIndex(other=>other.date===day.date)===index)
+  };
 }
-async function extractTextFromPdf(file) {
+async function extractTextFromPdf(file,onProgress=()=>{}) {
   const pdfjs=await loadPdfJs();
   const bytes=new Uint8Array(await file.arrayBuffer());
-  const loadingTask=pdfjs.getDocument({data:bytes});
+  const signature=new TextDecoder().decode(bytes.slice(0,5));
+  if(signature!=='%PDF-')throw new Error('Файл не распознан как PDF. Проверь, что выбран именно PDF-документ.');
+  const loadingTask=pdfjs.getDocument({data:bytes,useSystemFonts:true,isEvalSupported:false});
+  loadingTask.onProgress=progress=>{
+    if(progress?.total)onProgress(Math.round(progress.loaded/progress.total*100));
+  };
   const pdf=await loadingTask.promise;
-  if(pdf.numPages>30){await pdf.destroy();throw new Error('В файле больше 30 страниц. Сохрани только страницы с расписанием и загрузи их отдельно.');}
+  if(pdf.numPages>30){await pdf.destroy();throw new Error('В файле больше 30 страниц. Выбери только страницы с расписанием.');}
   try{
     const pageLines=[],allEvents=[],allDays=[];
+    let totalTextItems=0,totalTimeItems=0,totalHeaders=0;
     for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
       const page=await pdf.getPage(pageNumber);
-      const content=await page.getTextContent();
-      const lines=pdfPageToLines(content.items||[]);
+      const content=await page.getTextContent({includeMarkedContent:false});
+      const items=content.items||[];
+      totalTextItems+=items.filter(item=>String(item.str||'').trim()).length;
+      const lines=pdfPageToLines(items);
       if(lines.length)pageLines.push('Страница '+pageNumber+':\n'+lines.join('\n'));
       const width=page.getViewport({scale:1}).width;
-      const parsed=parsePdfSchedulePage(content.items||[],width,file.name);
+      const parsed=parsePdfSchedulePage(items,width,file.name,lines.join('\n'));
       allEvents.push(...parsed.events);
       allDays.push(...parsed.days);
+      totalTimeItems+=items.filter(item=>/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/.test(String(item.str||''))).length;
+      totalHeaders+=parsed.days.length;
     }
     const text=pageLines.join('\n\n').trim();
-    if(text.replace(/\s/g,'').length<25)throw new Error('В PDF не найден текст. Возможно, это скан или фотография. Сейчас поддерживаются PDF с выделяемым текстом.');
+    if(totalTextItems<3||text.replace(/\s/g,'').length<25){
+      throw new Error('PDF открыт, но текстового слоя не найден. Похоже, это скан или фотография: для таких файлов нужна отдельная функция распознавания изображения.');
+    }
     const uniqueDays=[...new Map(allDays.map(day=>[day.date,day])).values()].sort((a,b)=>a.date.localeCompare(b.date));
     const uniqueEvents=[...new Map(allEvents.map(event=>[event.date+'|'+event.time+'|'+event.title,event])).values()].sort((a,b)=>a.stamp.localeCompare(b.stamp));
-    if(!uniqueEvents.length)throw new Error('Текст PDF прочитан, но занятия не распознаны. Для импорта нужен PDF с названиями дней, датами и интервалами времени.');
-    return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays};
+    if(!uniqueEvents.length){
+      throw new Error('Текст PDF извлечён ('+totalTextItems+' фрагментов, '+totalTimeItems+' интервалов времени, '+totalHeaders+' заголовков дней), но занятия не сопоставлены. Проверь, что в документе дни и время расположены в колонках.');
+    }
+    return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays,textItems:totalTextItems};
   }finally{await pdf.destroy();}
 }
 function loadChatHistory() {
@@ -925,7 +1020,9 @@ $('#schedulePdfFile').addEventListener('change', async event => {
   if (label) { label.textContent = 'Читаю PDF…'; label.classList.add('is-loading'); }
   $('#scheduleStatus').textContent = 'Извлечение текста из PDF…';
   try {
-    const result=await extractTextFromPdf(file);
+    const result=await extractTextFromPdf(file,percent=>{
+      $('#scheduleStatus').textContent='Читаю PDF… '+percent+'%';
+    });
     scheduleEvents=result.events;saveSchedule();
     pdfScheduleData={name:file.name,pages:result.pages,eventsCount:result.events.length,days:result.days,uploadedAt:new Date().toISOString(),text:result.text};
     savePdfSchedule();renderSchedule(scheduleEvents,result.days);renderPdfSchedulePreview();
@@ -933,7 +1030,7 @@ $('#schedulePdfFile').addEventListener('change', async event => {
     showToast('Распознано занятий: '+result.events.length);
   } catch (error) {
     console.error('PDF schedule import failed:', error);
-    $('#scheduleStatus').textContent = 'Не удалось прочитать PDF';
+    $('#scheduleStatus').textContent='Ошибка PDF: '+String(error.message||'неизвестная ошибка').slice(0,140);
     showToast(error.message || 'Не удалось прочитать PDF');
   } finally {
     if (label) { label.textContent = previousLabel; label.classList.remove('is-loading'); }
