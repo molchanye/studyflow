@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261222-13">
+  <link rel="stylesheet" href="./styles.css?v=20261222-14">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261222-13" defer></script>
+  <script src="./app.js?v=20261222-14" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -81,7 +81,8 @@
         <a class="nav-link" href="#tasks" data-tab="tasks"><span class="nav-icon">✓</span>Мои задачи</a>
         <a class="nav-link" href="#schedule" data-tab="schedule"><span class="nav-icon">▦</span>Расписание</a>
         <a class="nav-link" href="#focus" data-tab="focus"><span class="nav-icon">◷</span>Фокус-сессия</a>
-        <a class="nav-link" href="#assistants" data-tab="assistants"><span class="nav-icon">✧</span>ИИ-помощники</a>
+        <a class="nav-link" href="#assistants" data-tab="assistants"><span class="nav-icon">✧</span>ИИ-репетитор</a>
+        <a class="nav-link" href="#notebook" data-tab="notebook"><span class="nav-icon">▤</span>Электронная тетрадь</a>
         <a class="nav-link" href="#community" data-tab="community"><span class="nav-icon">♧</span>Друзья и общие дела</a>
         <a class="nav-link" href="#settings" data-tab="settings"><span class="nav-icon">⚙</span>Настройки</a>
         <a class="nav-link" href="#rules" data-tab="rules"><span class="nav-icon">§</span>Правила пользования</a>
@@ -216,6 +217,14 @@
             <span id="taskFooter">0 активных · данные этого браузера</span>
             <a href="#tasks" id="clearDone">Очистить выполненные</a>
           </div>
+          <div class="agent-helper" data-agent-helper="deadline">
+            <div class="agent-helper-heading"><span class="agent-helper-icon">◷</span><div><strong>Дедлайн-менеджер</strong><small>Поможет расставить приоритеты по срокам</small></div></div>
+            <div class="agent-helper-thread" id="deadlineHelperThread"><p class="agent-helper-empty">Спроси, какие задачи лучше выполнить в первую очередь.</p></div>
+            <form class="agent-helper-form" id="deadlineHelperForm" data-embedded-agent-form="deadline">
+              <input id="deadlineHelperInput" type="text" maxlength="700" placeholder="Например: что сделать сначала?" autocomplete="off" aria-label="Вопрос дедлайн-менеджеру">
+              <button type="submit">Спросить</button>
+            </form>
+          </div>
         </section>
 
         <section class="panel focus-panel" id="focus" data-tab-view="focus">
@@ -236,6 +245,14 @@
             <button class="button button-quiet" id="timerReset" type="button">Сбросить</button>
           </div>
           <div class="focus-foot"><span>✦ Один шаг за раз</span><span id="focusSessions">0 сессий сегодня</span></div>
+          <div class="agent-helper agent-helper-compact" data-agent-helper="focus">
+            <div class="agent-helper-heading"><span class="agent-helper-icon">✧</span><div><strong>Коуч фокуса</strong><small>Поможет выбрать небольшой следующий шаг</small></div></div>
+            <div class="agent-helper-thread" id="focusHelperThread"><p class="agent-helper-empty">Напиши, что отвлекает или с чего сложно начать.</p></div>
+            <form class="agent-helper-form" id="focusHelperForm" data-embedded-agent-form="focus">
+              <input id="focusHelperInput" type="text" maxlength="700" placeholder="Что поможет сосредоточиться?" autocomplete="off" aria-label="Вопрос коучу фокуса">
+              <button type="submit">Спросить</button>
+            </form>
+          </div>
         </section>
       </div>
 
@@ -259,42 +276,35 @@
             <span id="scheduleStatus">Ожидает загрузки календаря</span>
             <button class="text-button" id="clearSchedule" type="button">Очистить</button>
           </div>
+          <div class="agent-helper agent-helper-wide" data-agent-helper="planner">
+            <div class="agent-helper-heading"><span class="agent-helper-icon">▦</span><div><strong>Планировщик</strong><small>Составит план подготовки с учётом расписания и задач</small></div></div>
+            <div class="agent-helper-thread" id="plannerHelperThread"><p class="agent-helper-empty">Спроси, как распределить подготовку между занятиями.</p></div>
+            <form class="agent-helper-form" id="plannerHelperForm" data-embedded-agent-form="planner">
+              <input id="plannerHelperInput" type="text" maxlength="700" placeholder="Например: помоги распланировать завтрашний день" autocomplete="off" aria-label="Вопрос планировщику">
+              <button type="submit">Составить план</button>
+            </form>
+          </div>
         </section>
 
         <section class="panel" id="assistants" data-tab-view="assistants">
           <div class="panel-heading">
-            <div><div class="section-kicker">ТВОЯ КОМАНДА</div><h2>ИИ-помощники</h2></div>
-            <span class="focus-badge">4 АГЕНТА</span>
+            <div><div class="section-kicker">ПЕРСОНАЛЬНЫЙ ПОМОЩНИК</div><h2>ИИ-репетитор</h2></div>
+            <span class="focus-badge">РЕПЕТИТОР</span>
           </div>
-          <p class="agents-intro">Выбери помощника под свою задачу. Ответы генерируются на сервере StudyFlow после входа в аккаунт.</p>
+          <p class="agents-intro">Репетитор поможет разобраться со школьной темой, объяснит решение по шагам и подберёт примеры.</p>
           <div class="agent-list">
             <button class="agent-item selected" data-agent="tutor" type="button">
-              <span class="agent-avatar tutor-avatar">✎</span><span class="agent-info"><strong>Репетитор</strong><small>Объясняет школьные темы</small></span><span class="agent-arrow">›</span>
-            </button>
-            <button class="agent-item" data-agent="planner" type="button">
-              <span class="agent-avatar planner-avatar">▦</span><span class="agent-info"><strong>Планировщик</strong><small>Разбивает дела на шаги</small></span><span class="agent-arrow">›</span>
-            </button>
-            <button class="agent-item" data-agent="deadline" type="button">
-              <span class="agent-avatar deadline-avatar">◷</span><span class="agent-info"><strong>Дедлайн-менеджер</strong><small>Помогает выбрать приоритет</small></span><span class="agent-arrow">›</span>
-            </button>
-            <button class="agent-item" data-agent="focus" type="button">
-              <span class="agent-avatar focus-avatar">✧</span><span class="agent-info"><strong>Коуч фокуса</strong><small>Помогает сосредоточиться</small></span><span class="agent-arrow">›</span>
+              <span class="agent-avatar tutor-avatar">✎</span><span class="agent-info"><strong>Репетитор</strong><small>Объясняет школьные темы и помогает учиться</small></span><span class="agent-arrow">›</span>
             </button>
           </div>
           <div class="agent-chat">
             <div class="chat-top">
-              <span class="chat-online"></span><span id="chatAgentName">Репетитор на связи</span>
+              <span class="chat-online"></span><span id="chatAgentName">ИИ-репетитор на связи</span>
               <span class="demo-mode" id="aiMode">СЕРВЕРНЫЙ ИИ</span>
               <button class="load-ai-button" id="loadAI" type="button">Проверить подключение</button>
             </div>
             <div class="chat-messages" id="chatMessages" aria-live="polite">
               <div class="assistant-bubble">Привет! Какую тему разберём? Напиши вопрос, и я помогу начать.</div>
-            </div>
-            <div class="quick-prompts" aria-label="Быстрые запросы">
-              <button type="button" data-prompt="Составь реалистичный план на сегодня на основе моих активных задач и расписания.">План на день</button>
-              <button type="button" data-prompt="Помоги разобраться с темой по шагам и приведи простой пример.">Объяснить тему</button>
-              <button type="button" data-prompt="Проанализируй мои ближайшие дедлайны и предложи порядок действий.">Проверить дедлайны</button>
-              <button type="button" data-prompt="Разбери загруженное расписание из PDF: перечисли занятия по дням и помоги составить план подготовки. Не добавляй предметы, которых нет в файле.">Разобрать PDF</button>
             </div>
             <form class="chat-form" id="chatForm">
               <input id="agentMessage" type="text" maxlength="1500" placeholder="Напиши свой вопрос..." autocomplete="off" aria-label="Сообщение помощнику">
@@ -304,6 +314,51 @@
           </div>
         </section>
       </div>
+
+      <section class="panel notebook-panel" id="notebook" data-tab-view="notebook">
+        <div class="panel-heading notebook-heading">
+          <div><div class="section-kicker">ТВОИ ЗАМЕТКИ</div><h2>Электронная тетрадь</h2></div>
+          <span class="notebook-save-state" id="notebookSaveState">Локальное сохранение</span>
+        </div>
+        <p class="schedule-description">Создавай страницы для конспектов, рисуй схемы, записывай текст и пользуйся встроенным калькулятором. Записи хранятся в этом браузере.</p>
+        <div class="notebook-toolbar">
+          <div class="notebook-page-actions">
+            <button class="notebook-tool-button" id="notebookPrev" type="button" aria-label="Предыдущая страница">←</button>
+            <span id="notebookPageLabel">Страница 1 из 1</span>
+            <button class="notebook-tool-button" id="notebookNext" type="button" aria-label="Следующая страница">→</button>
+            <button class="notebook-tool-button notebook-add-page" id="notebookAddPage" type="button">＋ Новая страница</button>
+            <button class="notebook-tool-button notebook-delete-page" id="notebookDeletePage" type="button">Удалить страницу</button>
+          </div>
+          <div class="notebook-mode-actions">
+            <button class="notebook-mode-button active" type="button" data-notebook-mode="draw">Рисование</button>
+            <button class="notebook-mode-button" type="button" data-notebook-mode="text">Текст</button>
+            <button class="notebook-tool-button" id="notebookCalculatorToggle" type="button">Калькулятор</button>
+          </div>
+        </div>
+        <div class="notebook-draw-tools" id="notebookDrawTools">
+          <button class="notebook-tool-button active" type="button" data-notebook-tool="pen">✎ Ручка</button>
+          <button class="notebook-tool-button" type="button" data-notebook-tool="eraser">⌫ Ластик</button>
+          <label class="notebook-color-label">Цвет <input type="color" id="notebookPenColor" value="#314b78"></label>
+          <label class="notebook-size-label">Толщина <input type="range" id="notebookPenSize" min="1" max="18" value="3"></label>
+          <button class="notebook-tool-button notebook-clear-drawing" id="notebookClearDrawing" type="button">Очистить лист</button>
+        </div>
+        <div class="notebook-paper-wrap">
+          <canvas id="notebookCanvas" aria-label="Поле для рисования"></canvas>
+          <textarea id="notebookText" class="notebook-text-editor hidden" maxlength="20000" placeholder="Начни писать конспект здесь..." aria-label="Текст страницы тетради"></textarea>
+        </div>
+        <div class="notebook-calculator hidden" id="notebookCalculator">
+          <div class="notebook-calculator-head"><strong>Калькулятор</strong><button class="notebook-tool-button" id="notebookCalculatorClose" type="button" aria-label="Закрыть калькулятор">×</button></div>
+          <input id="notebookCalculatorDisplay" type="text" inputmode="decimal" autocomplete="off" aria-label="Выражение калькулятора" placeholder="0">
+          <div class="notebook-calculator-grid">
+            <button type="button" data-calc-key="clear">C</button><button type="button" data-calc-key="back">⌫</button><button type="button" data-calc-key="(">(</button><button type="button" data-calc-key=")">)</button>
+            <button type="button" data-calc-key="7">7</button><button type="button" data-calc-key="8">8</button><button type="button" data-calc-key="9">9</button><button type="button" data-calc-key="/">÷</button>
+            <button type="button" data-calc-key="4">4</button><button type="button" data-calc-key="5">5</button><button type="button" data-calc-key="6">6</button><button type="button" data-calc-key="*">×</button>
+            <button type="button" data-calc-key="1">1</button><button type="button" data-calc-key="2">2</button><button type="button" data-calc-key="3">3</button><button type="button" data-calc-key="-">−</button>
+            <button type="button" data-calc-key="0">0</button><button type="button" data-calc-key=".">.</button><button type="button" data-calc-key="=" class="calc-equals">=</button><button type="button" data-calc-key="+">+</button>
+          </div>
+          <p id="notebookCalculatorStatus" aria-live="polite"></p>
+        </div>
+      </section>
 
       <section class="panel community-panel" id="community" data-tab-view="community">
         <div class="panel-heading">
