@@ -5,6 +5,9 @@ const SCHEDULE_PDF_STORAGE_KEY = 'studyflow.schedule.pdf.v1';
 const PDF_IMPORT_BUILD = '2026.12.22-r5';
 const CHAT_STORAGE_KEY = 'studyflow.chat.v1';
 const PREFERENCES_STORAGE_KEY = 'studyflow.preferences.v1';
+const CUSTOMIZATION_DB_NAME = 'studyflow-custom-assets.v1';
+const CUSTOMIZATION_STORE_NAME = 'assets';
+let customBackgroundObjectUrl = null;
 const DEFAULT_PREFERENCES = { theme:'light', accent:'terracotta', fontScale:1, density:'comfortable', focusMinutes:25, breakMinutes:5, reduceMotion:false };
 const AGENTS = {
   tutor: {
@@ -135,6 +138,101 @@ function applyPreferencesUI() {
     if($('#timerStart'))$('#timerStart').textContent='Начать фокус';
   }
 }
+
+function openCustomizationDB(){
+  return new Promise((resolve,reject)=>{
+    if(!('indexedDB' in window)){reject(new Error('В этом браузере недоступно локальное хранилище изображений.'));return;}
+    const request=indexedDB.open(CUSTOMIZATION_DB_NAME,1);
+    request.onupgradeneeded=()=>{
+      const db=request.result;
+      if(!db.objectStoreNames.contains(CUSTOMIZATION_STORE_NAME))db.createObjectStore(CUSTOMIZATION_STORE_NAME);
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error||new Error('Не удалось открыть хранилище фона.'));
+  });
+}
+async function storeCustomizationAsset(key,value,mode='readwrite'){
+  const db=await openCustomizationDB();
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction(CUSTOMIZATION_STORE_NAME,mode);
+    const store=transaction.objectStore(CUSTOMIZATION_STORE_NAME);
+    const request=mode==='readonly'?store.get(key):value===null?store.delete(key):store.put(value,key);
+    request.onsuccess=()=>resolve(request.result??true);
+    request.onerror=()=>reject(request.error||new Error('Не удалось сохранить изображение.'));
+    transaction.oncomplete=()=>db.close();
+    transaction.onerror=()=>{db.close();reject(transaction.error||new Error('Ошибка локального хранилища.'));};
+    transaction.onabort=()=>{db.close();reject(transaction.error||new Error('Сохранение фонового изображения отменено.'));};
+  });
+}
+function applyCustomBackground(blob){
+  if(customBackgroundObjectUrl)URL.revokeObjectURL(customBackgroundObjectUrl);
+  customBackgroundObjectUrl=URL.createObjectURL(blob);
+  document.body.classList.add('has-custom-background');
+  document.documentElement.style.setProperty('--custom-bg-image',`url("${customBackgroundObjectUrl}")`);
+  if($('#customBackgroundStatus'))$('#customBackgroundStatus').textContent='Пользовательское изображение активно в этом браузере';
+}
+async function loadCustomBackground(){
+  try{
+    const blob=await storeCustomizationAsset('site-background',null,'readonly');
+    if(blob instanceof Blob)applyCustomBackground(blob);
+  }catch(error){
+    console.warn('Custom background could not be loaded:',error);
+    if($('#customBackgroundStatus'))$('#customBackgroundStatus').textContent='Локальный фон недоступен в этом браузере';
+  }
+}
+async function optimizeBackgroundImage(file){
+  if(!file||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Выбери изображение JPG, PNG или WebP.');
+  if(file.size>15*1024*1024)throw new Error('Файл больше 15 МБ. Выбери изображение меньшего размера.');
+  if(typeof createImageBitmap!=='function')throw new Error('Этот браузер не поддерживает обработку изображения.');
+  const bitmap=await createImageBitmap(file);
+  try{
+    const maxSide=2200;
+    const scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const context=canvas.getContext('2d',{alpha:false});
+    if(!context)throw new Error('Не удалось подготовить изображение.');
+    context.fillStyle='#f3f4f9';context.fillRect(0,0,canvas.width,canvas.height);
+    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.84));
+    if(!blob)throw new Error('Не удалось сжать изображение.');
+    if(blob.size>3*1024*1024)throw new Error('После обработки изображение всё ещё слишком большое. Выбери другую картинку.');
+    return blob;
+  }finally{bitmap.close?.();}
+}
+async function bindCustomBackgroundControls(){
+  const input=$('#customBackgroundFile');
+  const remove=$('#removeCustomBackground');
+  if(!input||!remove)return;
+  input.addEventListener('change',async event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    const status=$('#customBackgroundStatus');
+    status.textContent='Подготавливаю изображение…';
+    try{
+      const blob=await optimizeBackgroundImage(file);
+      await storeCustomizationAsset('site-background',blob);
+      applyCustomBackground(blob);
+      showToast('Фоновое изображение установлено');
+    }catch(error){
+      status.textContent=error.message||'Не удалось установить изображение';
+      showToast(status.textContent);
+    }finally{input.value='';}
+  });
+  remove.addEventListener('click',async()=>{
+    try{
+      await storeCustomizationAsset('site-background',null);
+      document.body.classList.remove('has-custom-background');
+      document.documentElement.style.removeProperty('--custom-bg-image');
+      if(customBackgroundObjectUrl){URL.revokeObjectURL(customBackgroundObjectUrl);customBackgroundObjectUrl=null;}
+      $('#customBackgroundStatus').textContent='Используется стандартный фон';
+      showToast('Пользовательский фон удалён');
+    }catch(error){showToast(error.message||'Не удалось убрать фон');}
+  });
+  await loadCustomBackground();
+}
+
 function savePdfSchedule() {
   if (!pdfScheduleData) {
     localStorage.removeItem(SCHEDULE_PDF_STORAGE_KEY);
@@ -1564,21 +1662,44 @@ document.querySelectorAll('[data-prompt]').forEach(button => {
 });
 
 
-$('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => {
-  $('#sidebar').classList.remove('open');
-  document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
+const STUDYFLOW_TABS=new Set(['overview','tasks','schedule','focus','assistants','community','settings','rules']);
+function activateStudyFlowTab(tab,{updateHistory=true}={}){
+  if(!STUDYFLOW_TABS.has(tab))tab='overview';
+  document.querySelectorAll('[data-tab-view]').forEach(view=>{
+    const active=view.dataset.tabView===tab;
+    view.classList.toggle('hidden',!active);
+    view.setAttribute('aria-hidden',String(!active));
+  });
+  document.querySelectorAll('.content-grid,.lower-grid').forEach(grid=>{
+    const panels=[...grid.children].filter(child=>child.hasAttribute('data-tab-view'));
+    grid.classList.toggle('tab-single',panels.filter(panel=>!panel.classList.contains('hidden')).length<=1);
+  });
+  document.querySelectorAll('[data-tab]').forEach(link=>{
+    const active=link.dataset.tab===tab;
+    link.classList.toggle('active',active);
+    if(active)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  });
+  $('#sidebar')?.classList.remove('open');
+  if(updateHistory&&window.location.hash!=='#'+tab)history.pushState({studyFlowTab:tab},'','#'+tab);
+  window.scrollTo({top:0,behavior:preferences.reduceMotion?'auto':'smooth'});
+}
+document.querySelectorAll('[data-tab]').forEach(link=>link.addEventListener('click',event=>{
+  event.preventDefault();activateStudyFlowTab(link.dataset.tab);
 }));
+document.querySelectorAll('[data-open-tab]').forEach(button=>button.addEventListener('click',()=>activateStudyFlowTab(button.dataset.openTab)));
+window.addEventListener('popstate',()=>{
+  const requested=window.location.hash.slice(1);
+  activateStudyFlowTab(STUDYFLOW_TABS.has(requested)?requested:'overview',{updateHistory:false});
+});
+$('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();applyPreferencesUI();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();applyPreferencesUI();
 updateDate();renderTasks();renderSchedule(scheduleEvents);renderPdfSchedulePreview();updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
+const initialRequestedTab=window.location.hash.slice(1);
+activateStudyFlowTab(STUDYFLOW_TABS.has(initialRequestedTab)?initialRequestedTab:'overview',{updateHistory:false});
 showAuthView('login');
 showLoggedOutScreen();
 initializeAuth();
 
-document.querySelectorAll('.mesh-top-link').forEach(link=>{
-  link.addEventListener('click',()=>{
-    document.querySelectorAll('.mesh-top-link').forEach(item=>item.classList.toggle('active',item===link));
-  });
-});
