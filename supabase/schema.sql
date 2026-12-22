@@ -159,7 +159,7 @@ with check (
       )
   )
 );
-revoke all on table public.friend_messages from anon;
+revoke all on table public.friend_messages from public, anon;
 grant select, insert on table public.friend_messages to authenticated;
 do $$
 begin
