@@ -558,7 +558,7 @@ function renderTasks() {
   $('#noTaskResults').classList.toggle('hidden', tasks.length === 0 || visibleTasks.length > 0);
   list.classList.toggle('hidden', visibleTasks.length === 0);
   document.querySelectorAll('[data-task-filter]').forEach(button => button.classList.toggle('active', button.dataset.taskFilter === taskFilter));
-  $('#taskFooter').textContent = `${active.length} активных · данные этого браузера`;
+  $('#taskFooter').textContent = `${active.length} активных · синхронизация аккаунта`;
 }
 function openTaskForm(task = null) {
   editingTaskId = task ? task.id : null;
