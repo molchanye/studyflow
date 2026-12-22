@@ -1510,12 +1510,12 @@ function bindPreferenceControls(){
 function renderSchedule(events,dayHeaders=null) {
   const list=$('#scheduleList');list.innerHTML='';
   const headers=Array.isArray(dayHeaders)?dayHeaders:(pdfScheduleData?.days||[]);
-  const personalTaskEvents=tasks.filter(task=>/^\\d{4}-\\d{2}-\\d{2}$/.test(task.due||'')).map(task=>({
+  const personalTaskEvents=tasks.filter(task=>/^\d{4}-\d{2}-\d{2}$/.test(task.due||'')).map(task=>({
     title:task.title||'Личная задача',date:task.due,time:'Дедлайн',
     note:(task.subject?task.subject+' · ':'')+(task.done?'Выполнено · личная':'Личная задача'),
     kind:'personal-task',isDone:Boolean(task.done),stamp:task.due+'T23:59'
   }));
-  const sharedTaskEvents=sharedTasks.filter(task=>/^\\d{4}-\\d{2}-\\d{2}$/.test(task.due_date||'')).map(task=>({
+  const sharedTaskEvents=sharedTasks.filter(task=>/^\d{4}-\d{2}-\d{2}$/.test(task.due_date||'')).map(task=>({
     title:task.title||'Общая задача',date:task.due_date,time:'Дедлайн',
     note:(task.subject?task.subject+' · ':'')+(task.is_done?'Выполнено · общая':'Общая задача'),
     kind:'shared-task',isDone:Boolean(task.is_done),stamp:task.due_date+'T23:59'
