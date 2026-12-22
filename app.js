@@ -259,6 +259,7 @@ async function activateUser(user) {
   workspaceActivation = (async () => {
     cloudReady = false;
     currentUser = user;
+    focusCount = Number(localStorage.getItem(`studyflow.focus.${user.id}.${localDate()}`) || 0);
     try {
       let { data: profile, error: profileError } = await supabaseClient
         .from('profiles').select('*').eq('id', user.id).maybeSingle();
@@ -310,6 +311,7 @@ function deactivateUser() {
   cloudReady = false;
   currentUser = null;
   currentProfile = null;
+  focusCount = 0;
   tasks = [];
   scheduleEvents = [];
   pdfScheduleData = null;
@@ -772,7 +774,7 @@ $('#timerStart').addEventListener('click', () => {
   $('#timerStart').textContent = 'Пауза'; $('#timerHint').textContent = 'Сосредоточься на одной задаче. Ты справишься.';
   timerHandle = setInterval(() => {
     timerSeconds--; updateTimer();
-    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds === 25*60) { focusCount++; localStorage.setItem(`studyflow.focus.${localDate()}`, String(focusCount)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
+    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds === 25*60) { focusCount++; localStorage.setItem(`studyflow.focus.${currentUser?.id || 'guest'}.${localDate()}`, String(focusCount)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
   }, 1000);
 });
 $('#timerBreak').addEventListener('click', () => {
