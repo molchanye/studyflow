@@ -2,7 +2,7 @@ const $ = (selector) => document.querySelector(selector);
 const STORAGE_KEY = 'studyflow.tasks.v1';
 const SCHEDULE_STORAGE_KEY = 'studyflow.schedule.v1';
 const SCHEDULE_PDF_STORAGE_KEY = 'studyflow.schedule.pdf.v1';
-const PDF_IMPORT_BUILD = '2026.12.22-r4';
+const PDF_IMPORT_BUILD = '2026.12.22-r5';
 const CHAT_STORAGE_KEY = 'studyflow.chat.v1';
 const PREFERENCES_STORAGE_KEY = 'studyflow.preferences.v1';
 const DEFAULT_PREFERENCES = { theme:'light', accent:'terracotta', fontScale:1, density:'comfortable', focusMinutes:25, breakMinutes:5, reduceMotion:false };
