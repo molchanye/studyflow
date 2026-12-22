@@ -1,5 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 const STORAGE_KEY = 'studyflow.tasks.v1';
+const SCHEDULE_STORAGE_KEY = 'studyflow.schedule.v1';
+const CHAT_STORAGE_KEY = 'studyflow.chat.v1';
 const AGENTS = {
   tutor: {
     name: 'Репетитор', title: 'Репетитор на связи',
@@ -23,8 +25,13 @@ const AGENTS = {
   }
 };
 let tasks = loadTasks();
+let scheduleEvents = loadSchedule();
+let taskFilter = 'all';
+let taskSearch = '';
+let editingTaskId = null;
 let selectedAgent = 'tutor';
 let timerSeconds = 25 * 60;
+let timerDurationSeconds = 25 * 60;
 let timerHandle = null;
 let focusCount = 0;
 let toastHandle = null;
@@ -32,13 +39,36 @@ let localEngine = null;
 let localEngineLoading = null;
 const LOCAL_MODEL_ID = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
 const WEBLLM_MODULE_URL = 'https://esm.run/@mlc-ai/web-llm';
-const chatHistory = { tutor: [], planner: [], deadline: [], focus: [] };
+const chatHistory = loadChatHistory();
 
 function loadTasks() {
   try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); return Array.isArray(saved) ? saved : []; }
   catch { return []; }
 }
 function saveTasks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+function loadSchedule() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SCHEDULE_STORAGE_KEY) || '[]');
+    return Array.isArray(saved) ? saved : [];
+  } catch { return []; }
+}
+function saveSchedule() {
+  localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(scheduleEvents));
+}
+function loadChatHistory() {
+  const empty = { tutor: [], planner: [], deadline: [], focus: [] };
+  try {
+    const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '{}');
+    for (const key of Object.keys(empty)) {
+      if (Array.isArray(saved[key])) empty[key] = saved[key].slice(-12);
+    }
+  } catch { /* start with empty chats */ }
+  return empty;
+}
+function saveChatHistory() {
+  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory)); }
+  catch { showToast('Не удалось сохранить историю чата: недостаточно места'); }
+}
 function localDate(date = new Date()) {
   const y = date.getFullYear(); const m = String(date.getMonth()+1).padStart(2,'0'); const d = String(date.getDate()).padStart(2,'0');
   return `${y}-${m}-${d}`;
@@ -77,30 +107,62 @@ function renderTasks() {
   $('#doneLine').style.width = `${Math.round(done.length / total * 100)}%`;
   $('#urgentLine').style.width = `${Math.min(100, urgent.length * 22)}%`;
   const list = $('#taskList'); list.innerHTML = '';
-  const sorted = [...tasks].sort((a,b) => Number(a.done)-Number(b.done) || (a.due || '9999').localeCompare(b.due || '9999'));
+  const query = taskSearch.trim().toLocaleLowerCase('ru');
+  const visibleTasks = tasks.filter(task => {
+    const haystack = `${task.title || ''} ${task.subject || ''}`.toLocaleLowerCase('ru');
+    const matchesSearch = !query || haystack.includes(query);
+    const matchesFilter =
+      taskFilter === 'all' ||
+      (taskFilter === 'active' && !task.done) ||
+      (taskFilter === 'done' && task.done) ||
+      (taskFilter === 'overdue' && !task.done && task.due && daysUntil(task.due) < 0);
+    return matchesSearch && matchesFilter;
+  });
+  const sorted = [...visibleTasks].sort((a,b) => Number(a.done)-Number(b.done) || (a.due || '9999').localeCompare(b.due || '9999'));
   sorted.forEach(task => {
     const item = document.createElement('div'); item.className = `task-item${task.done ? ' completed' : ''}`;
     const dueDays = task.due ? daysUntil(task.due) : null;
     let dueText = task.due ? formatDate(task.due) : 'Без дедлайна';
     if (dueDays === 0) dueText = 'Сегодня'; else if (dueDays === 1) dueText = 'Завтра'; else if (dueDays < 0) dueText = `Просрочено · ${formatDate(task.due)}`;
     const priorityText = task.priority === 'high' ? 'Высокий' : task.priority === 'low' ? 'Низкий' : 'Обычный';
-    item.innerHTML = `<input class="task-check" type="checkbox" aria-label="Отметить выполненной" ${task.done ? 'checked' : ''} data-check="${task.id}"><div class="task-main"><div class="task-name">${escapeHTML(task.title)}</div><div class="task-meta">${escapeHTML(task.subject || 'Без предмета')}</div></div><div class="task-right"><span class="due-label">${escapeHTML(dueText)}</span><span class="priority ${task.priority}">${priorityText}</span><button class="delete-task" data-delete="${task.id}" aria-label="Удалить задачу">×</button></div>`;
+    item.innerHTML = `<input class="task-check" type="checkbox" aria-label="Отметить выполненной" ${task.done ? 'checked' : ''} data-check="${escapeHTML(task.id)}"><div class="task-main"><div class="task-name">${escapeHTML(task.title)}</div><div class="task-meta">${escapeHTML(task.subject || 'Без предмета')}</div></div><div class="task-right"><span class="due-label">${escapeHTML(dueText)}</span><span class="priority ${escapeHTML(task.priority || 'normal')}">${priorityText}</span><button class="edit-task" data-edit="${escapeHTML(task.id)}" aria-label="Изменить задачу" title="Изменить">✎</button><button class="delete-task" data-delete="${escapeHTML(task.id)}" aria-label="Удалить задачу" title="Удалить">×</button></div>`;
     list.appendChild(item);
   });
   $('#emptyTasks').classList.toggle('hidden', tasks.length > 0);
-  list.classList.toggle('hidden', tasks.length === 0);
+  $('#noTaskResults').classList.toggle('hidden', tasks.length === 0 || visibleTasks.length > 0);
+  list.classList.toggle('hidden', visibleTasks.length === 0);
+  document.querySelectorAll('[data-task-filter]').forEach(button => button.classList.toggle('active', button.dataset.taskFilter === taskFilter));
   $('#taskFooter').textContent = `${active.length} активных · данные этого браузера`;
 }
-function openTaskForm() { $('#taskForm').classList.remove('hidden'); $('#taskTitle').focus(); }
-function closeTaskForm() { $('#taskForm').classList.add('hidden'); $('#taskForm').reset(); }
+function openTaskForm(task = null) {
+  editingTaskId = task ? task.id : null;
+  $('#taskForm').classList.remove('hidden');
+  $('#taskTitle').value = task?.title || '';
+  $('#taskSubject').value = task?.subject || '';
+  $('#taskDate').value = task?.due || '';
+  $('#taskPriority').value = task?.priority || 'normal';
+  $('#saveTaskButton').textContent = task ? 'Сохранить изменения' : 'Сохранить задачу';
+  $('#taskTitle').focus();
+}
+function closeTaskForm() {
+  editingTaskId = null;
+  $('#taskForm').classList.add('hidden');
+  $('#taskForm').reset();
+  $('#saveTaskButton').textContent = 'Сохранить задачу';
+}
 $('#showAddTask').addEventListener('click', openTaskForm);
 $('#emptyAddTask').addEventListener('click', openTaskForm);
 $('#cancelTask').addEventListener('click', closeTaskForm);
 $('#taskForm').addEventListener('submit', event => {
   event.preventDefault();
   const title = $('#taskTitle').value.trim(); if (!title) return;
-  tasks.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), title, subject: $('#taskSubject').value.trim(), due: $('#taskDate').value, priority: $('#taskPriority').value, done:false });
-  saveTasks(); renderTasks(); closeTaskForm(); showToast('Задача добавлена');
+  const record = { title, subject: $('#taskSubject').value.trim(), due: $('#taskDate').value, priority: $('#taskPriority').value };
+  if (editingTaskId) {
+    tasks = tasks.map(task => task.id === editingTaskId ? { ...task, ...record } : task);
+  } else {
+    tasks.push({ id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), ...record, done:false });
+  }
+  saveTasks(); renderTasks(); closeTaskForm(); showToast(editingTaskId ? 'Задача обновлена' : 'Задача добавлена');
 });
 $('#taskList').addEventListener('change', event => {
   const id = event.target.dataset.check; if (!id) return;
@@ -108,8 +170,58 @@ $('#taskList').addEventListener('change', event => {
   saveTasks(); renderTasks();
 });
 $('#taskList').addEventListener('click', event => {
-  const id = event.target.dataset.delete; if (!id) return;
-  tasks = tasks.filter(task => task.id !== id); saveTasks(); renderTasks(); showToast('Задача удалена');
+  const editId = event.target.dataset.edit;
+  if (editId) {
+    const task = tasks.find(item => item.id === editId);
+    if (task) openTaskForm(task);
+    return;
+  }
+  const id = event.target.dataset.delete;
+  if (!id) return;
+  tasks = tasks.filter(task => task.id !== id);
+  saveTasks(); renderTasks(); showToast('Задача удалена');
+});
+$('#taskSearch').addEventListener('input', event => {
+  taskSearch = event.target.value;
+  renderTasks();
+});
+$('#taskFilters').addEventListener('click', event => {
+  const button = event.target.closest('[data-task-filter]');
+  if (!button) return;
+  taskFilter = button.dataset.taskFilter;
+  renderTasks();
+});
+$('#exportTasks').addEventListener('click', () => {
+  const backup = { app: 'StudyFlow', exportedAt: new Date().toISOString(), tasks };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type:'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = `studyflow-backup-${localDate()}.json`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  showToast('Резервная копия скачана');
+});
+$('#importTasksFile').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const incoming = Array.isArray(parsed) ? parsed : parsed.tasks;
+    if (!Array.isArray(incoming)) throw new Error('В файле нет списка задач');
+    const valid = incoming.filter(task => task && typeof task.title === 'string').map(task => ({
+      id: String(task.id || (crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random())),
+      title: task.title.slice(0,120),
+      subject: String(task.subject || '').slice(0,60),
+      due: /^\d{4}-\d{2}-\d{2}$/.test(task.due || '') ? task.due : '',
+      priority: ['high','normal','low'].includes(task.priority) ? task.priority : 'normal',
+      done: Boolean(task.done)
+    }));
+    if (!valid.length && incoming.length) throw new Error('В файле нет корректных задач');
+    tasks = valid; saveTasks(); renderTasks();
+    showToast(`Импортировано задач: ${valid.length}`);
+  } catch (error) {
+    showToast(error.message || 'Не удалось прочитать резервную копию');
+  }
+  event.target.value = '';
 });
 $('#clearDone').addEventListener('click', event => { event.preventDefault(); const before = tasks.length; tasks = tasks.filter(task => !task.done); saveTasks(); renderTasks(); showToast(before === tasks.length ? 'Нет выполненных задач' : 'Выполненные задачи очищены'); });
 
@@ -151,16 +263,20 @@ $('#scheduleFile').addEventListener('change', async event => {
   if (!file.name.toLowerCase().endsWith('.ics')) { showToast('Нужен файл календаря .ics'); return; }
   try {
     const text = await file.text(); const events = parseICS(text).filter(item => item.date >= localDate());
-    renderSchedule(events); $('#scheduleStatus').textContent = `Загружено событий: ${events.length}`;
+    scheduleEvents = events; saveSchedule(); renderSchedule(scheduleEvents); $('#scheduleStatus').textContent = `Загружено событий: ${events.length}`;
     showToast(`Импортировано событий: ${events.length}`);
   } catch { showToast('Не удалось прочитать файл календаря'); }
   event.target.value = '';
+});
+$('#clearSchedule').addEventListener('click', () => {
+  scheduleEvents = []; saveSchedule(); renderSchedule(scheduleEvents);
+  $('#scheduleStatus').textContent = 'Расписание очищено'; showToast('Расписание очищено');
 });
 $('#demoSchedule').addEventListener('click', () => {
   const today = new Date();
   const make = (offset, hour, minute, title) => { const date = new Date(today); date.setDate(today.getDate()+offset); const dateKey = localDate(date); return { title, date:dateKey, time:`${hour}:${minute}`, dateLabel:new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'}).format(date), stamp:`${dateKey}T${hour}:${minute}` }; };
   const events = [make(0,'09','00','Математика'),make(0,'11','30','Английский язык'),make(1,'10','00','История'),make(2,'12','15','Информатика')];
-  renderSchedule(events); $('#scheduleStatus').textContent = 'Показан пример расписания';
+  scheduleEvents = events; saveSchedule(); renderSchedule(scheduleEvents); $('#scheduleStatus').textContent = 'Пример расписания сохранён в этом браузере';
 });
 
 function updateTimer() {
@@ -170,20 +286,35 @@ function updateTimer() {
 function stopTimer() { clearInterval(timerHandle); timerHandle = null; }
 $('#timerStart').addEventListener('click', () => {
   if (timerHandle) { stopTimer(); $('#timerStart').textContent = 'Продолжить'; $('#timerHint').textContent = 'Таймер на паузе. Продолжи, когда будешь готов.'; return; }
-  if (timerSeconds <= 0) timerSeconds = 25*60;
+  if (timerSeconds <= 0) timerSeconds = timerDurationSeconds;
   $('#timerStart').textContent = 'Пауза'; $('#timerHint').textContent = 'Сосредоточься на одной задаче. Ты справишься.';
   timerHandle = setInterval(() => {
     timerSeconds--; updateTimer();
-    if (timerSeconds <= 0) { stopTimer(); focusCount++; $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerStart').textContent = 'Начать заново'; $('#timerHint').textContent = 'Сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); }
+    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds === 25*60) { focusCount++; $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
   }, 1000);
 });
-$('#timerReset').addEventListener('click', () => { stopTimer(); timerSeconds=25*60; updateTimer(); $('#timerStart').textContent='Начать фокус'; $('#timerHint').textContent='25 минут на одну задачу. Затем — короткий перерыв.'; });
+$('#timerBreak').addEventListener('click', () => {
+  stopTimer(); timerSeconds = 5 * 60; timerDurationSeconds = 5 * 60; updateTimer();
+  $('#timerStart').textContent = 'Начать перерыв';
+  $('#timerHint').textContent = 'Пять минут отдыха. Отойди от экрана, если можешь.';
+  showToast('Таймер перерыва установлен на 5 минут');
+});
+$('#timerReset').addEventListener('click', () => {
+  stopTimer(); timerSeconds=timerDurationSeconds; updateTimer();
+  $('#timerStart').textContent = timerDurationSeconds === 5*60 ? 'Начать перерыв' : 'Начать фокус';
+  $('#timerHint').textContent = timerDurationSeconds === 5*60 ? 'Пять минут отдыха.' : '25 минут на одну задачу. Затем — короткий перерыв.';
+});
 
 function selectAgent(key) {
   selectedAgent = key; const agent = AGENTS[key];
   document.querySelectorAll('.agent-item').forEach(button => button.classList.toggle('selected', button.dataset.agent === key));
   $('#chatAgentName').textContent = agent.title;
-  $('#chatMessages').innerHTML = `<div class="assistant-bubble">${escapeHTML(agent.welcome)}</div>`;
+  $('#chatMessages').innerHTML = '';
+  if (chatHistory[key]?.length) {
+    chatHistory[key].forEach(message => appendBubble(message.content, message.role === 'user' ? 'user' : 'assistant'));
+  } else {
+    appendBubble(agent.welcome, 'assistant');
+  }
 }
 document.querySelectorAll('.agent-item').forEach(button => button.addEventListener('click', () => selectAgent(button.dataset.agent)));
 function demoReply(agentKey, message) {
@@ -205,48 +336,81 @@ function setAIStatus(text) {
   const status = $('#aiMode');
   if (status) status.textContent = text;
 }
+async function checkWebGPU() {
+  if (!('gpu' in navigator)) {
+    setAIStatus('WEBGPU НЕТ');
+    const hint = $('#aiHint');
+    if (hint) hint.textContent = 'На этом браузере нет WebGPU. Задачи и планировщик работают, но локальная генерация ИИ на этом устройстве недоступна.';
+    return false;
+  }
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) throw new Error('Браузер не нашёл совместимый графический адаптер');
+    setAIStatus('ГОТОВ К ЗАГРУЗКЕ');
+    const hint = $('#aiHint');
+    if (hint) hint.textContent = 'WebGPU обнаружен. Нажми «Загрузить ИИ», чтобы один раз скачать модель (около 945 МБ). После загрузки ответы будут генерироваться на этом устройстве.';
+    return true;
+  } catch (error) {
+    setAIStatus('АДАПТЕР НЕ НАЙДЕН');
+    const hint = $('#aiHint');
+    if (hint) hint.textContent = 'WebGPU обнаружен, но графический адаптер недоступен. Попробуй обновить браузер или открыть сайт на компьютере.';
+    return false;
+  }
+}
 async function loadLocalAI() {
   if (localEngine) {
     showToast('Локальный ИИ уже загружен');
     return localEngine;
   }
   if (localEngineLoading) return localEngineLoading;
-  if (!('gpu' in navigator)) {
-    setAIStatus('WEBGPU НЕДОСТУПЕН');
-    showToast('Для локального ИИ нужен браузер с WebGPU. Остальные функции сайта работают.');
-    return null;
-  }
   if (!window.isSecureContext) {
     setAIStatus('НУЖЕН HTTPS');
-    showToast('Открой сайт по HTTPS (GitHub Pages это поддерживает).');
+    showToast('Открой сайт по защищённому адресу HTTPS.');
+    return null;
+  }
+  if (!('gpu' in navigator)) {
+    setAIStatus('WEBGPU НЕТ');
+    showToast('Этот браузер не поддерживает WebGPU. Попробуй актуальный Chrome или Edge на компьютере.');
     return null;
   }
   const button = $('#loadAI');
   button.disabled = true;
-  button.textContent = 'Загрузка модели…';
-  setAIStatus('ЗАГРУЗКА 0%');
+  button.textContent = 'Проверка устройства…';
+  setAIStatus('ПРОВЕРКА WEBGPU');
   localEngineLoading = (async () => {
     try {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) throw new Error('Не найден WebGPU-адаптер. Обнови браузер или попробуй другое устройство.');
+      button.textContent = 'Подготовка локальной модели…';
       const webllm = await import(WEBLLM_MODULE_URL);
+      if (typeof webllm.CreateMLCEngine !== 'function') throw new Error('Библиотека WebLLM загрузилась некорректно. Обнови страницу и попробуй снова.');
       const engine = await webllm.CreateMLCEngine(LOCAL_MODEL_ID, {
         initProgressCallback: (progress) => {
-          const percent = Math.max(0, Math.min(100, Math.round((progress.progress || 0) * 100)));
+          const percent = Number.isFinite(progress?.progress)
+            ? Math.max(0, Math.min(100, Math.round(progress.progress * 100)))
+            : 0;
           setAIStatus(`ЗАГРУЗКА ${percent}%`);
-          button.textContent = `Загрузка модели… ${percent}%`;
+          button.textContent = progress?.text
+            ? `Загрузка… ${percent}%`
+            : `Загрузка модели… ${percent}%`;
         }
       });
       localEngine = engine;
-      setAIStatus('ИИ НА УСТРОЙСТВЕ');
-      button.textContent = 'ИИ загружен';
+      setAIStatus('ЛОКАЛЬНЫЙ ИИ ГОТОВ');
+      button.textContent = 'ИИ загружен ✓';
       button.disabled = true;
-      showToast('Локальный ИИ готов к работе');
+      const hint = $('#aiHint');
+      if (hint) hint.textContent = 'Локальная модель готова. Сообщения обрабатываются на этом устройстве и не отправляются в облачный ИИ.';
+      showToast('ИИ загружен. Теперь помощники отвечают настоящей моделью.');
       return localEngine;
     } catch (error) {
       console.error('WebLLM initialization failed:', error);
-      setAIStatus('НЕ УДАЛОСЬ ЗАГРУЗИТЬ');
+      setAIStatus('ОШИБКА ЗАГРУЗКИ');
       button.disabled = false;
       button.textContent = 'Повторить загрузку ИИ';
-      showToast('Не удалось загрузить модель. Проверь WebGPU, память устройства и интернет.');
+      const hint = $('#aiHint');
+      if (hint) hint.textContent = `Не удалось загрузить модель: ${error?.message || 'неизвестная ошибка'}. Проверь интернет, WebGPU и свободную память устройства.`;
+      showToast('Не удалось загрузить ИИ. Подробность указана под чатом.');
       return null;
     } finally {
       localEngineLoading = null;
@@ -259,44 +423,79 @@ function appendBubble(text, type) {
   const bubble = document.createElement('div'); bubble.className = type === 'user' ? 'user-bubble' : 'assistant-bubble'; bubble.textContent = text;
   const messages = $('#chatMessages'); messages.appendChild(bubble); messages.scrollTop = messages.scrollHeight;
 }
-async function askAgent(message) {
-  if (!localEngine) return demoReply(selectedAgent, message);
-  const agent = AGENTS[selectedAgent];
-  const tasksContext = tasks.filter(task => !task.done).slice(0,10).map(({title,subject,due,priority}) => ({title,subject,due,priority}));
-  const taskText = tasksContext.length ? JSON.stringify(tasksContext, null, 2) : 'Активных задач нет.';
-  const history = chatHistory[selectedAgent].slice(-6);
+async function askAgent(message, agentKey, onUpdate = () => {}) {
+  if (!localEngine) return demoReply(agentKey, message);
+  const agent = AGENTS[agentKey];
+  const tasksContext = tasks.filter(task => !task.done).slice(0,12).map(({title,subject,due,priority}) => ({title,subject,due,priority}));
+  const scheduleContext = scheduleEvents.slice(0,10).map(({title,date,time}) => ({title,date,time}));
+  const history = chatHistory[agentKey].slice(-8);
   const messages = [
-    { role: 'system', content: `${agent.prompt}\n\nОтвечай на русском языке, ясно и по делу. Не выдумывай факты. Учитывай учебные задачи ученика, если они относятся к вопросу.\nТекущие активные задачи: ${taskText}` },
+    { role: 'system', content: `${agent.prompt}\n\nОтвечай на русском языке, ясно и по делу. Не выдумывай факты. Учитывай учебные задачи и расписание ученика, если они относятся к вопросу. Если ученик просит составить план, используй конкретные сроки и оставляй время на отдых.\nАктивные учебные задачи: ${tasksContext.length ? JSON.stringify(tasksContext) : 'Нет активных задач.'}\nРасписание: ${scheduleContext.length ? JSON.stringify(scheduleContext) : 'Не загружено.'}` },
     ...history,
     { role: 'user', content: message }
   ];
   try {
     setAIStatus('ИИ ДУМАЕТ…');
-    const response = await localEngine.chat.completions.create({
+    const stream = await localEngine.chat.completions.create({
       messages,
       temperature: 0.65,
-      max_tokens: 360
+      max_tokens: 420,
+      stream: true
     });
-    const reply = response.choices?.[0]?.message?.content?.trim();
-    if (!reply) throw new Error('Empty local model response');
-    chatHistory[selectedAgent].push({ role: 'user', content: message }, { role: 'assistant', content: reply });
-    if (chatHistory[selectedAgent].length > 12) chatHistory[selectedAgent] = chatHistory[selectedAgent].slice(-12);
-    setAIStatus('ИИ НА УСТРОЙСТВЕ');
-    return reply;
+    let answer = '';
+    for await (const chunk of stream) {
+      const token = chunk.choices?.[0]?.delta?.content || '';
+      if (token) {
+        answer += token;
+        onUpdate(answer);
+      }
+    }
+    if (!answer.trim()) throw new Error('Модель вернула пустой ответ');
+    chatHistory[agentKey].push({ role: 'user', content: message }, { role: 'assistant', content: answer.trim() });
+    if (chatHistory[agentKey].length > 12) chatHistory[agentKey] = chatHistory[agentKey].slice(-12);
+    saveChatHistory();
+    setAIStatus('ЛОКАЛЬНЫЙ ИИ ГОТОВ');
+    return answer.trim();
   } catch (error) {
     console.error('Local inference failed:', error);
-    setAIStatus('ОШИБКА ИИ');
-    return 'Не получилось получить ответ от локальной модели. Попробуй ещё раз или перезагрузи страницу. Если устройство перегружено, закрой другие вкладки.';
+    setAIStatus('ОШИБКА ОТВЕТА');
+    return `Не удалось получить ответ от модели: ${error?.message || 'неизвестная ошибка'}. Попробуй отправить сообщение ещё раз.`;
   }
 }
 $('#chatForm').addEventListener('submit', async event => {
-  event.preventDefault(); const input = $('#agentMessage'); const message = input.value.trim(); if (!message) return;
-  appendBubble(message, 'user'); input.value = '';
-  const pending = document.createElement('div'); pending.className='assistant-bubble'; pending.textContent = localEngine ? 'Модель готовит ответ на этом устройстве…' : 'Показываю пример. Для настоящего ответа сначала загрузи ИИ.'; $('#chatMessages').appendChild(pending);
-  const answer = await askAgent(message); pending.textContent = answer;
+  event.preventDefault();
+  const input = $('#agentMessage');
+  const message = input.value.trim();
+  if (!message) return;
+  const agentKey = selectedAgent;
+  appendBubble(message, 'user');
+  input.value = '';
+  const pending = document.createElement('div');
+  pending.className = 'assistant-bubble';
+  pending.textContent = localEngine ? 'Модель печатает ответ…' : demoReply(agentKey, message);
+  $('#chatMessages').appendChild(pending);
+  $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
+  const sendButton = $('#chatForm').querySelector('button[type="submit"]');
+  sendButton.disabled = true;
+  input.disabled = true;
+  const answer = await askAgent(message, agentKey, text => {
+    pending.textContent = text;
+    $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
+  });
+  pending.textContent = answer;
+  sendButton.disabled = false;
+  input.disabled = false;
+  input.focus();
+  $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
+});
+document.querySelectorAll('[data-prompt]').forEach(button => {
+  button.addEventListener('click', () => {
+    $('#agentMessage').value = button.dataset.prompt || '';
+    $('#chatForm').requestSubmit();
+  });
 });
 
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => $('#sidebar').classList.remove('open')));
 $('#taskDate').min = localDate();
-updateDate(); renderTasks(); updateTimer();
+updateDate(); renderTasks(); renderSchedule(scheduleEvents); updateTimer(); checkWebGPU();
