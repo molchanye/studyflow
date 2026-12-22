@@ -349,10 +349,13 @@ async function initializeAuth() {
         setTimeout(() => { void activateUser(session.user); }, 0);
       } else if (event === 'SIGNED_OUT') {
         deactivateUser();
-      } else if (event === 'PASSWORD_RECOVERY') {
-        $('#profileModal').classList.remove('hidden');
-        $('#profileDataNote').textContent = 'Ссылка для восстановления подтверждена. Введи новый пароль в поле ниже.';
-        $('#newPasswordPanel').classList.remove('hidden');
+      } else if (event === 'PASSWORD_RECOVERY' && session?.user) {
+        setTimeout(async () => {
+          await activateUser(session.user);
+          $('#profileModal').classList.remove('hidden');
+          $('#profileDataNote').textContent = 'Ссылка для восстановления подтверждена. Введи новый пароль в поле ниже.';
+          $('#newPasswordPanel').classList.remove('hidden');
+        }, 0);
       }
     });
   } catch (error) {
