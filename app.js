@@ -763,8 +763,8 @@ function bindSocialControls(){
   $('#addFriendForm').addEventListener('submit',async event=>{
     event.preventDefault();
     if(!currentUser||!cloudReady)return;
-    const code=$('#friendCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
-    if(code.length<6)return setFriendStatus('Проверь код: он должен содержать не менее 6 символов.');
+    const code=$('#friendCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
+    if(code.length!==12)return setFriendStatus('Код друга должен состоять из 12 символов. Проверь его и попробуй снова.');
     const button=$('#addFriendForm button[type="submit"]');button.disabled=true;setFriendStatus('Проверяю код…');
     try{
       const lookup=await supabaseClient.rpc('lookup_friend_by_code',{input_code:code});
