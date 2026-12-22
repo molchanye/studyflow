@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-17">
   <title>StudyFlow — твоя учебная среда</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261222-16">
+  <link rel="stylesheet" href="./styles.css?v=20261223-17">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261222-16" defer></script>
+  <script src="./app.js?v=20261223-17" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -113,31 +114,37 @@
       </header>
 
       <aside class="desktop-rail" id="desktopRail" aria-label="Быстрая панель">
-        <section class="rail-card notes-rail-card">
+        <section class="rail-card notes-rail-card" data-rail-card="notes">
           <div class="rail-card-heading">
             <div><div class="section-kicker">НА ПОЛЯХ</div><h2>Быстрые заметки</h2></div>
             <span class="rail-note-count" id="desktopNoteCount">0</span>
+            <button class="rail-card-toggle" type="button" data-rail-card-toggle="notes" aria-controls="desktopNotesBody" aria-expanded="true" aria-label="Свернуть быстрые заметки" title="Свернуть">⌄</button>
           </div>
-          <p class="rail-description">Короткие мысли и напоминания. Они сохраняются только в этом браузере.</p>
-          <div class="desktop-note-list" id="desktopNoteList"><p class="rail-empty">Пока заметок нет.</p></div>
-          <form class="desktop-note-editor" id="desktopNoteForm">
-            <input id="desktopNoteTitle" type="text" maxlength="64" placeholder="Заголовок заметки" aria-label="Заголовок заметки">
-            <textarea id="desktopNoteBody" rows="4" maxlength="2400" placeholder="Запиши важную мысль..." aria-label="Текст заметки"></textarea>
-            <div class="desktop-note-actions">
-              <button class="rail-note-new" id="desktopNoteNew" type="button">＋ Новая</button>
-              <button class="rail-note-save" id="desktopNoteSave" type="submit">Сохранить</button>
-              <button class="rail-note-delete" id="desktopNoteDelete" type="button" disabled aria-label="Удалить заметку">×</button>
-            </div>
-          </form>
-          <div class="rail-storage-label" id="desktopNoteStatus" role="status" aria-live="polite">Локальное сохранение</div>
+          <div class="rail-card-body" id="desktopNotesBody">
+            <p class="rail-description">Короткие мысли и напоминания. Они сохраняются только в этом браузере.</p>
+            <div class="desktop-note-list" id="desktopNoteList"><p class="rail-empty">Пока заметок нет.</p></div>
+            <form class="desktop-note-editor" id="desktopNoteForm">
+              <input id="desktopNoteTitle" type="text" maxlength="64" placeholder="Заголовок заметки" aria-label="Заголовок заметки">
+              <textarea id="desktopNoteBody" rows="4" maxlength="2400" placeholder="Запиши важную мысль..." aria-label="Текст заметки"></textarea>
+              <div class="desktop-note-actions">
+                <button class="rail-note-new" id="desktopNoteNew" type="button">＋ Новая</button>
+                <button class="rail-note-save" id="desktopNoteSave" type="submit">Сохранить</button>
+                <button class="rail-note-delete" id="desktopNoteDelete" type="button" disabled aria-label="Удалить заметку">×</button>
+              </div>
+            </form>
+            <div class="rail-storage-label" id="desktopNoteStatus" role="status" aria-live="polite">Локальное сохранение</div>
+          </div>
         </section>
-        <section class="rail-card deadlines-rail-card">
+        <section class="rail-card deadlines-rail-card" data-rail-card="deadlines">
           <div class="rail-card-heading">
             <div><div class="section-kicker">НЕ ЗАБЫТЬ</div><h2>Ближайшие сроки</h2></div>
             <span class="rail-deadline-icon">◷</span>
+            <button class="rail-card-toggle" type="button" data-rail-card-toggle="deadlines" aria-controls="desktopDeadlinesBody" aria-expanded="true" aria-label="Свернуть ближайшие сроки" title="Свернуть">⌄</button>
           </div>
-          <div class="rail-deadline-list" id="desktopDeadlineList"><p class="rail-empty">Добавь задачу со сроком — она появится здесь.</p></div>
-          <button class="rail-open-tasks" type="button" data-open-tab="tasks">Открыть все задачи <span>→</span></button>
+          <div class="rail-card-body" id="desktopDeadlinesBody">
+            <div class="rail-deadline-list" id="desktopDeadlineList"><p class="rail-empty">Добавь задачу со сроком — она появится здесь.</p></div>
+            <button class="rail-open-tasks" type="button" data-open-tab="tasks">Открыть все задачи <span>→</span></button>
+          </div>
         </section>
         <div class="rail-footnote"><span>✦</span> Маленькие шаги складываются в результат.</div>
       </aside>
@@ -297,9 +304,13 @@
               <input id="schedulePdfFile" type="file" accept=".pdf,application/pdf" hidden>
             </div>
           </div>
-          <p class="schedule-description">Добавь календарь или загрузи школьное расписание. Дни и занятия будут разложены по отдельным карточкам.</p>
+          <p class="schedule-description">Занятия, личные и общие задачи собираются по датам. Для задачи укажи срок — она появится в нужном дне.</p>
+          <div class="schedule-create-actions" aria-label="Добавить задачу в расписание">
+            <button class="text-button" type="button" data-open-tab="tasks" data-open-form="taskForm">＋ Личная задача</button>
+            <button class="text-button" type="button" data-open-tab="community" data-open-form="sharedTaskForm">＋ Общая задача</button>
+          </div>
           <div class="schedule-list" id="scheduleList">
-            <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Можно загрузить файл календаря или посмотреть пример.</small></div></div>
+            <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Добавь задачу со сроком или загрузи файл календаря.</small></div></div>
           </div>
           <div class="schedule-actions">
             <button class="text-button" id="demoSchedule" type="button">Показать пример расписания</button>
