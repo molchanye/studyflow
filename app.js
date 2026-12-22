@@ -1785,9 +1785,11 @@ async function loadNotebookPages(){
 function saveNotebookSoon(){
   clearTimeout(notebookSaveTimer);
   $('#notebookSaveState').textContent='Сохранение…';
+  const saveKey=notebookStorageKey();
+  const snapshot=notebookPages.map(page=>({text:page.text,drawing:page.drawing}));
   notebookSaveTimer=setTimeout(async()=>{
     try{
-      await storeCustomizationAsset(notebookStorageKey(),notebookPages);
+      await storeCustomizationAsset(saveKey,snapshot);
       $('#notebookSaveState').textContent='Сохранено в этом браузере';
     }catch(error){
       console.error('StudyFlow notebook save failed:',error);
@@ -1799,7 +1801,10 @@ function saveNotebookSoon(){
 function captureNotebookDrawing(){
   const canvas=$('#notebookCanvas');
   if(!canvas||!notebookPages[notebookPageIndex])return;
-  try{notebookPages[notebookPageIndex].drawing=canvas.toDataURL('image/png');}catch(error){console.warn('Notebook drawing capture failed:',error);}
+  try{
+    notebookPages[notebookPageIndex].drawing=canvas.toDataURL('image/png');
+    saveNotebookSoon();
+  }catch(error){console.warn('Notebook drawing capture failed:',error);}
 }
 function saveNotebookCurrent(){
   if(!notebookPages[notebookPageIndex])return;
@@ -2079,6 +2084,7 @@ function activateStudyFlowTab(tab,{updateHistory=true}={}){
     else link.removeAttribute('aria-current');
   });
   $('#sidebar')?.classList.remove('open');
+  if(tab==='notebook'&&typeof resizeNotebookCanvas==='function')requestAnimationFrame(()=>resizeNotebookCanvas());
   if(updateHistory&&window.location.hash!=='#'+tab)history.pushState({studyFlowTab:tab},'','#'+tab);
   window.scrollTo({top:0,behavior:preferences.reduceMotion?'auto':'smooth'});
 }
