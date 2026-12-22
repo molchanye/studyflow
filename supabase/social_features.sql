@@ -72,7 +72,7 @@ with check (auth.uid() = addressee_id and status in ('accepted', 'declined'));
 drop policy if exists studyflow_friendships_cancel_request on public.friendships;
 create policy studyflow_friendships_cancel_request
 on public.friendships for delete to authenticated
-using (auth.uid() = requester_id or (auth.uid() = addressee_id and status = 'declined'));
+using (auth.uid() = requester_id or auth.uid() = addressee_id);
 
 create or replace function public.prevent_friendship_member_change()
 returns trigger language plpgsql set search_path = ''
