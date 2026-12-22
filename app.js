@@ -52,6 +52,7 @@ let socialFriends = [];
 let socialRelationships = [];
 let socialRefreshing = false;
 let socialRefreshQueued = false;
+let socialRealtimeChannel = null;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -558,6 +559,7 @@ async function activateUser(user) {
       selectAgent(selectedAgent);
       void checkAIService();
       void refreshSocialData();
+      subscribeSocialRealtime();
     } catch (error) {
       console.error('StudyFlow profile/workspace load failed:', error);
       cloudReady = false;
@@ -576,6 +578,7 @@ async function activateUser(user) {
   }
 }
 function deactivateUser() {
+  if(socialRealtimeChannel&&supabaseClient){void supabaseClient.removeChannel(socialRealtimeChannel);socialRealtimeChannel=null;}
   stopTimer();
   timerDurationSeconds = DEFAULT_PREFERENCES.focusMinutes * 60;
   timerSeconds = timerDurationSeconds;
@@ -670,6 +673,21 @@ function renderFriendSelect(){
   select.disabled=!socialFriends.length;
   $('#sharedTaskForm').querySelector('button[type="submit"]').disabled=!socialFriends.length;
 }
+function subscribeSocialRealtime(){
+  if(!currentUser||!supabaseClient||!cloudReady)return;
+  if(socialRealtimeChannel){
+    void supabaseClient.removeChannel(socialRealtimeChannel);
+    socialRealtimeChannel=null;
+  }
+  socialRealtimeChannel=supabaseClient.channel('studyflow-social-'+currentUser.id)
+    .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>{void refreshSocialData();})
+    .on('postgres_changes',{event:'*',schema:'public',table:'shared_tasks'},()=>{void refreshSocialData();})
+    .subscribe((status,error)=>{
+      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
+        console.warn('StudyFlow social live updates unavailable:',error?.message||status);
+      }
+    });
+}
 async function refreshSocialData(){
   if(!currentUser||!supabaseClient||!cloudReady)return;
   if(socialRefreshing){socialRefreshQueued=true;return;}
@@ -754,6 +772,7 @@ async function handleFriendAction(id,action){
   }catch(error){showToast(error.message||'Не удалось изменить список друзей');}
 }
 function bindSocialControls(){
+  $('#refreshCommunity').addEventListener('click',()=>{void refreshSocialData();showToast('Обновляю список друзей и общие задачи');});
   $('#copyFriendCode').addEventListener('click',async()=>{
     const code=currentProfile?.friend_code;
     if(!code)return showToast('Код друга пока недоступен');
