@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f0e7">
+  <meta name="theme-color" content="#f3f4f9">
   <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
-  <title>StudyFlow — учебный блокнот</title>
+  <title>StudyFlow — учебный кабинет</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="./styles.css?v=20261222-05">
   <script src="./config.js" defer></script>
   <script src="./app.js?v=20261222-05" defer></script>
@@ -75,7 +75,7 @@
         <span class="brand-name">Study<span>Flow</span></span>
       </a>
 
-      <div class="side-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <div class="side-caption">РАЗДЕЛЫ КАБИНЕТА</div>
       <nav class="main-nav">
         <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Обзор</a>
         <a class="nav-link" href="#tasks"><span class="nav-icon">✓</span>Мои задачи</a>
@@ -103,7 +103,14 @@
     <main class="main-content" id="overview">
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Открыть меню">☰</button>
-        <div class="breadcrumb">МОЯ НЕДЕЛЯ <span>/</span> ОБЗОР</div>
+        <div class="breadcrumb">УЧЕБНЫЙ КАБИНЕТ <span>/</span> ОБЗОР</div>
+        <nav class="mesh-top-nav" aria-label="Разделы учебного кабинета">
+          <a class="mesh-top-link active" href="#overview">Дневник</a>
+          <a class="mesh-top-link" href="#schedule">Расписание</a>
+          <a class="mesh-top-link" href="#tasks">Задания</a>
+          <a class="mesh-top-link" href="#assistants">Учёба</a>
+          <a class="mesh-top-link" href="#community">Общение</a>
+        </nav>
         <div class="topbar-right">
           <div class="today-label" id="todayLabel"></div>
           <button class="top-avatar profile-trigger" id="topProfileButton" type="button" aria-label="Открыть профиль"><span id="topAvatarInitial">S</span><img id="topAvatarImage" class="avatar-photo hidden" alt=""></button>
@@ -112,8 +119,8 @@
 
       <section class="welcome-row">
         <div>
-          <div class="eyebrow"><span class="eyebrow-dot"></span> ПЛАН НА НЕДЕЛЮ</div>
-          <h1>Разложим дела<br><span>по полочкам.</span></h1>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> МОЙ УЧЕБНЫЙ КАБИНЕТ</div>
+          <h1>Всё для учёбы<br><span>в одном месте.</span></h1>
           <p class="welcome-copy">Задачи, занятия и общие планы — в одном месте, без лишней суеты.</p>
         </div>
         <div class="date-card" aria-label="Сегодняшняя дата">
