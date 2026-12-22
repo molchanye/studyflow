@@ -67,6 +67,10 @@ let notebookDrawing = false;
 let notebookSaveTimer = null;
 let notebookImageLoadToken = 0;
 let notebookLoadToken = 0;
+let desktopNotes = [];
+let desktopNoteActiveId = null;
+let desktopNotesLoadToken = 0;
+let desktopNotesSaveTimer = null;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -653,6 +657,7 @@ async function activateUser(user) {
       selectAgent(selectedAgent);
       void checkAIService();
       void loadAndRenderNotebookForCurrentUser();
+      void loadDesktopNotes();
       void refreshSocialData();
       subscribeSocialRealtime();
     } catch (error) {
@@ -687,6 +692,7 @@ function deactivateUser() {
   socialFriends=[];socialRelationships=[];
   resetFriendMessenger('Войди, чтобы отправлять сообщения друзьям.');
   notebookLoadToken++;notebookImageLoadToken++;notebookPages=[{text:'',drawing:''}];notebookPageIndex=0;renderNotebookPage();
+  resetDesktopNotes();
   void renderMessengerContacts();
   $('#myFriendCode').textContent='—';
   $('#friendRequests').innerHTML='<p class="community-empty">Войди, чтобы увидеть запросы.</p>';
@@ -1370,6 +1376,7 @@ function renderTasks() {
   list.classList.toggle('hidden', visibleTasks.length === 0);
   document.querySelectorAll('[data-task-filter]').forEach(button => button.classList.toggle('active', button.dataset.taskFilter === taskFilter));
   $('#taskFooter').textContent = `${active.length} активных · синхронизация аккаунта`;
+  if(typeof renderDesktopDeadlines==='function')renderDesktopDeadlines();
 }
 function openTaskForm(task = null) {
   editingTaskId = task ? task.id : null;
@@ -1849,6 +1856,135 @@ function setNotebookTool(tool){
   document.querySelectorAll('[data-notebook-tool]').forEach(button=>button.classList.toggle('active',button.dataset.notebookTool===notebookTool));
   $('#notebookCanvas').style.cursor=notebookTool==='eraser'?'cell':'crosshair';
 }
+function desktopNotesStorageKey(){
+  return 'studyflow-desktop-notes:'+String(currentUser?.id||'guest');
+}
+function normalizeDesktopNotes(value){
+  if(!Array.isArray(value))return [];
+  return value.slice(0,80).filter(note=>note&&typeof note==='object').map(note=>({
+    id:String(note.id||crypto.randomUUID?.()||Date.now()),
+    title:String(note.title||'').trim().slice(0,64)||'Без названия',
+    body:String(note.body||'').slice(0,2400),
+    updatedAt:typeof note.updatedAt==='string'?note.updatedAt:new Date().toISOString()
+  }));
+}
+function renderDesktopNotes(){
+  const list=$('#desktopNoteList');if(!list)return;
+  list.innerHTML='';
+  $('#desktopNoteCount').textContent=String(desktopNotes.length);
+  if(!desktopNotes.length){
+    list.innerHTML='<p class="rail-empty">Пока заметок нет. Добавь первую ниже.</p>';
+  }else{
+    desktopNotes.slice().sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).forEach(note=>{
+      const row=document.createElement('div');row.className='desktop-note-row'+(note.id===desktopNoteActiveId?' is-active':'');
+      const select=document.createElement('button');select.type='button';select.className='desktop-note-select';select.dataset.noteSelect=note.id;
+      const title=document.createElement('strong');title.textContent=note.title;
+      const preview=document.createElement('span');preview.textContent=note.body||'Пустая заметка';
+      select.append(title,preview);
+      row.appendChild(select);list.appendChild(row);
+    });
+  }
+  $('#desktopNoteDelete').disabled=!desktopNoteActiveId;
+}
+function setDesktopNoteEditor(note=null){
+  desktopNoteActiveId=note?.id||null;
+  $('#desktopNoteTitle').value=note?.title||'';
+  $('#desktopNoteBody').value=note?.body||'';
+  $('#desktopNoteDelete').disabled=!desktopNoteActiveId;
+  $('#desktopNoteSave').textContent=desktopNoteActiveId?'Обновить':'Сохранить';
+  renderDesktopNotes();
+}
+function saveDesktopNotesSoon(){
+  clearTimeout(desktopNotesSaveTimer);
+  const storageKey=desktopNotesStorageKey();
+  const snapshot=desktopNotes.map(note=>({...note}));
+  $('#desktopNoteStatus').textContent='Сохранение…';
+  desktopNotesSaveTimer=setTimeout(async()=>{
+    try{
+      await storeCustomizationAsset(storageKey,snapshot);
+      $('#desktopNoteStatus').textContent='Сохранено в этом браузере';
+    }catch(error){
+      console.error('StudyFlow quick notes save failed:',error);
+      $('#desktopNoteStatus').textContent='Не удалось сохранить';
+      showToast('Не удалось сохранить заметку');
+    }
+  },260);
+}
+async function loadDesktopNotes(){
+  const token=++desktopNotesLoadToken;
+  const storageKey=desktopNotesStorageKey();
+  try{
+    const value=await storeCustomizationAsset(storageKey,null,'readonly');
+    if(token!==desktopNotesLoadToken)return;
+    desktopNotes=normalizeDesktopNotes(value);
+    setDesktopNoteEditor(null);
+    $('#desktopNoteStatus').textContent='Сохранено в этом браузере';
+  }catch(error){
+    if(token!==desktopNotesLoadToken)return;
+    desktopNotes=[];
+    setDesktopNoteEditor(null);
+    $('#desktopNoteStatus').textContent='Локальное хранилище недоступно';
+    console.warn('StudyFlow quick notes load failed:',error);
+  }
+  renderDesktopNotes();
+}
+function resetDesktopNotes(){
+  clearTimeout(desktopNotesSaveTimer);
+  desktopNotesLoadToken++;
+  desktopNotes=[];
+  desktopNoteActiveId=null;
+  setDesktopNoteEditor(null);
+  $('#desktopNoteStatus').textContent='Войди, чтобы открыть личные заметки';
+}
+function renderDesktopDeadlines(){
+  const list=$('#desktopDeadlineList');if(!list)return;
+  list.innerHTML='';
+  const pending=tasks.filter(task=>!task.done&&task.due)
+    .sort((a,b)=>String(a.due).localeCompare(String(b.due)))
+    .slice(0,5);
+  if(!pending.length){
+    list.innerHTML='<p class="rail-empty">Нет задач с указанным сроком.</p>';return;
+  }
+  pending.forEach(task=>{
+    const row=document.createElement('button');row.type='button';row.className='rail-deadline-item';row.dataset.openTab='tasks';
+    const dot=document.createElement('span');dot.className='rail-deadline-dot'+(daysUntil(task.due)<0?' is-overdue':daysUntil(task.due)<=2?' is-soon':'');
+    const text=document.createElement('span');text.className='rail-deadline-text';
+    const title=document.createElement('strong');title.textContent=task.title;
+    const date=document.createElement('small');date.textContent=daysUntil(task.due)<0?'Просрочено · '+formatDate(task.due):daysUntil(task.due)===0?'Сегодня':daysUntil(task.due)===1?'Завтра':formatDate(task.due);
+    text.append(title,date);row.append(dot,text);list.appendChild(row);
+  });
+}
+function bindDesktopNotes(){
+  $('#desktopNoteForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    const title=$('#desktopNoteTitle').value.trim().slice(0,64)||'Без названия';
+    const body=$('#desktopNoteBody').value.trim().slice(0,2400);
+    if(!title&&!body)return;
+    if(!currentUser)return showToast('Войди, чтобы сохранять личные заметки');
+    if(desktopNoteActiveId){
+      desktopNotes=desktopNotes.map(note=>note.id===desktopNoteActiveId?{...note,title,body,updatedAt:new Date().toISOString()}:note);
+    }else{
+      if(desktopNotes.length>=80)return showToast('Достигнут лимит в 80 заметок');
+      const id=crypto.randomUUID?crypto.randomUUID():String(Date.now());
+      desktopNotes.push({id,title,body,updatedAt:new Date().toISOString()});
+      desktopNoteActiveId=id;
+    }
+    const saved=desktopNotes.find(note=>note.id===desktopNoteActiveId)||null;
+    setDesktopNoteEditor(saved);saveDesktopNotesSoon();showToast('Заметка сохранена');
+  });
+  $('#desktopNoteNew').addEventListener('click',()=>setDesktopNoteEditor(null));
+  $('#desktopNoteDelete').addEventListener('click',()=>{
+    if(!desktopNoteActiveId)return;
+    if(!window.confirm('Удалить эту заметку?'))return;
+    desktopNotes=desktopNotes.filter(note=>note.id!==desktopNoteActiveId);
+    setDesktopNoteEditor(null);saveDesktopNotesSoon();showToast('Заметка удалена');
+  });
+  $('#desktopNoteList').addEventListener('click',event=>{
+    const button=event.target.closest('button[data-note-select]');if(!button)return;
+    const note=desktopNotes.find(item=>item.id===button.dataset.noteSelect);
+    if(note)setDesktopNoteEditor(note);
+  });
+}
 function renderNotebookPage(){
   const page=notebookPages[notebookPageIndex]||{text:'',drawing:''};
   $('#notebookText').value=page.text;
@@ -2086,6 +2222,7 @@ function activateStudyFlowTab(tab,{updateHistory=true}={}){
   });
   $('#sidebar')?.classList.remove('open');
   if(tab==='notebook'&&typeof resizeNotebookCanvas==='function')requestAnimationFrame(()=>resizeNotebookCanvas());
+  if(tab==='notebook'&&typeof resizeNotebookCanvas==='function')requestAnimationFrame(()=>resizeNotebookCanvas());
   if(updateHistory&&window.location.hash!=='#'+tab)history.pushState({studyFlowTab:tab},'','#'+tab);
   window.scrollTo({top:0,behavior:preferences.reduceMotion?'auto':'smooth'});
 }
@@ -2099,10 +2236,11 @@ window.addEventListener('popstate',()=>{
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();
 renderEmbeddedAgentHistory('deadline','deadlineHelperThread');
 renderEmbeddedAgentHistory('planner','plannerHelperThread');
 renderEmbeddedAgentHistory('focus','focusHelperThread');
+renderDesktopDeadlines();
 applyPreferencesUI();
 updateDate();renderTasks();renderSchedule(scheduleEvents);updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
