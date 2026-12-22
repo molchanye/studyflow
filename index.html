@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261222-10">
+  <link rel="stylesheet" href="./styles.css?v=20261222-11">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261222-10" defer></script>
+  <script src="./app.js?v=20261222-11" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -264,13 +264,6 @@
           <div class="schedule-list" id="scheduleList">
             <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Можно загрузить файл календаря или посмотреть пример.</small></div></div>
           </div>
-          <section class="pdf-schedule-preview hidden" id="pdfSchedulePreview" aria-live="polite">
-            <div class="pdf-preview-heading">
-              <div><strong id="pdfScheduleName">Расписание из PDF</strong><small id="pdfScheduleMeta">Текст будет использоваться ИИ-помощниками</small></div>
-              <button class="text-button" id="clearPdfSchedule" type="button">Удалить PDF</button>
-            </div>
-            <pre id="pdfScheduleText"></pre>
-          </section>
           <div class="schedule-actions">
             <button class="text-button" id="demoSchedule" type="button">Показать пример расписания</button>
             <span id="scheduleStatus">Ожидает загрузки календаря</span>
@@ -327,7 +320,7 @@
           <div><div class="section-kicker">УЧИТЬСЯ ВМЕСТЕ</div><h2>Друзья и общие дела</h2></div>
           <div class="community-heading-actions"><span class="community-private-note">Только по коду приглашения</span><button class="text-button" id="refreshCommunity" type="button">Обновить</button></div>
         </div>
-        <p class="schedule-description">Добавляй только знакомых людей. Общие задачи видны только тебе и выбранному другу; личные задачи и расписание остаются закрытыми.</p>
+        <p class="schedule-description">Добавляй только знакомых людей. Общие задачи и сообщения доступны только участникам подтверждённой дружбы; личные задачи и расписание остаются закрытыми.</p>
         <div class="community-grid">
           <section class="community-card">
             <div class="community-card-heading">ТВОЙ КОД ДРУГА</div>
@@ -346,6 +339,32 @@
             <div class="friends-list" id="friendsList"><p class="community-empty">Здесь появятся люди, с которыми ты подружишься.</p></div>
           </section>
         </div>
+        <section class="messenger-area" id="friendMessenger" aria-label="Мини-мессенджер друзей">
+          <div class="messenger-heading">
+            <div><div class="community-card-heading">ЛИЧНАЯ ПЕРЕПИСКА</div><h3>Мини-мессенджер</h3></div>
+            <p>Только текстовые сообщения между подтверждёнными друзьями.</p>
+          </div>
+          <div class="messenger-layout">
+            <aside class="messenger-contact-pane" aria-label="Список собеседников">
+              <div class="messenger-pane-label">ДРУЗЬЯ</div>
+              <div class="messenger-contacts" id="messengerContacts"><p class="community-empty">Войди, чтобы увидеть друзей.</p></div>
+            </aside>
+            <section class="messenger-conversation" aria-label="Переписка">
+              <div class="messenger-conversation-head">
+                <div><strong id="messengerFriendName">Выбери друга</strong><small id="messengerFriendState">Личные сообщения</small></div>
+                <span id="friendMessageStatus" role="status" aria-live="polite"></span>
+              </div>
+              <div class="messenger-messages" id="friendMessages" role="log" aria-live="polite">
+                <div class="messenger-empty">Выбери друга слева, чтобы открыть переписку.</div>
+              </div>
+              <form class="messenger-form" id="friendMessageForm">
+                <input id="friendMessageInput" type="text" maxlength="1000" autocomplete="off" placeholder="Напиши сообщение..." aria-label="Текст сообщения" disabled>
+                <button id="sendFriendMessageButton" type="submit" disabled>Отправить</button>
+              </form>
+              <p class="messenger-footnote">Не отправляй пароли, адрес, телефон или другие личные данные.</p>
+            </section>
+          </div>
+        </section>
         <section class="shared-tasks-area">
           <div class="community-card-heading">ОБЩИЕ ЗАДАЧИ</div>
           <form class="shared-task-form" id="sharedTaskForm">
