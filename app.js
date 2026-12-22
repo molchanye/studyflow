@@ -48,6 +48,9 @@ let cloudReady = false;
 let workspaceSaveTimer = null;
 let workspaceActivation = null;
 let workspaceActivationUserId = null;
+let socialFriends = [];
+let socialRelationships = [];
+let socialRefreshing = false;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -428,17 +431,42 @@ function showLoggedInScreen() {
   $('#authScreen').classList.add('hidden');
   $('#appShell').classList.remove('hidden');
 }
-function setProfileUI(profile, user) {
-  const name = profile?.display_name || 'Ученик';
-  const email = user?.email || '';
-  const initial = name.trim().charAt(0).toUpperCase() || 'У';
-  $('#sidebarAvatar').textContent = initial;
-  $('#topProfileButton').textContent = initial;
-  $('#sidebarProfileName').textContent = name;
-  $('#sidebarProfileEmail').textContent = email;
-  $('#profileDisplayName').value = name;
-  $('#profileEmail').value = email;
-  $('#profileDataNote').textContent = 'Задачи, расписание и история ИИ синхронизируются с этим аккаунтом.';
+async function createAvatarSignedUrl(path) {
+  if(!path||!supabaseClient)return '';
+  try{
+    const {data,error}=await supabaseClient.storage.from('avatars').createSignedUrl(path,3600);
+    if(error)throw error;
+    return data?.signedUrl||'';
+  }catch(error){console.warn('Avatar URL unavailable:',error.message||error);return '';}
+}
+function setAvatarImage(imageSelector,initialSelector,url) {
+  const img=$(imageSelector),initial=$(initialSelector);
+  if(!img||!initial)return;
+  if(url){img.src=url;img.classList.remove('hidden');initial.classList.add('hidden');}
+  else{img.removeAttribute('src');img.classList.add('hidden');initial.classList.remove('hidden');}
+}
+async function refreshOwnAvatarPresentation() {
+  const url=await createAvatarSignedUrl(currentProfile?.avatar_path);
+  const initial=(currentProfile?.display_name||'У').trim().charAt(0).toUpperCase()||'У';
+  setAvatarImage('#sidebarAvatarImage','#sidebarAvatar',url);
+  setAvatarImage('#topAvatarImage','#topAvatarInitial',url);
+  setAvatarImage('#profileAvatarImage','#profileAvatarInitial',url);
+  $('#profileAvatarInitial').textContent=initial;
+}
+function setProfileUI(profile,user) {
+  const name=profile?.display_name||'Ученик';
+  const email=user?.email||'';
+  const initial=name.trim().charAt(0).toUpperCase()||'У';
+  $('#sidebarAvatar').textContent=initial;
+  $('#topAvatarInitial').textContent=initial;
+  $('#profileAvatarInitial').textContent=initial;
+  $('#sidebarProfileName').textContent=name;
+  $('#sidebarProfileEmail').textContent=email;
+  $('#profileDisplayName').value=name;
+  $('#profileEmail').value=email;
+  $('#profileDataNote').textContent='Твой профиль виден только тебе и принятым друзьям. Email не показывается другим пользователям.';
+  $('#myFriendCode').textContent=profile?.friend_code||'Код создаётся…';
+  void refreshOwnAvatarPresentation();
 }
 function applyWorkspace(workspace) {
   tasks = Array.isArray(workspace?.tasks) ? workspace.tasks : [];
@@ -528,6 +556,7 @@ async function activateUser(user) {
       renderPdfSchedulePreview();
       selectAgent(selectedAgent);
       void checkAIService();
+      void refreshSocialData();
     } catch (error) {
       console.error('StudyFlow profile/workspace load failed:', error);
       cloudReady = false;
@@ -556,6 +585,11 @@ function deactivateUser() {
   currentUser = null;
   currentProfile = null;
   focusCount=0;
+  socialFriends=[];socialRelationships=[];
+  $('#myFriendCode').textContent='—';
+  $('#friendRequests').innerHTML='<p class="community-empty">Войди, чтобы увидеть запросы.</p>';
+  $('#friendsList').innerHTML='<p class="community-empty">Войди, чтобы увидеть друзей.</p>';
+  $('#sharedTaskList').innerHTML='<p class="community-empty">Войди, чтобы увидеть общие задачи.</p>';
   preferences={...DEFAULT_PREFERENCES};
   localStorage.setItem(PREFERENCES_STORAGE_KEY,JSON.stringify(preferences));
   applyPreferencesUI();
@@ -571,6 +605,224 @@ function deactivateUser() {
   renderSchedule([]);
   renderPdfSchedulePreview();
   showLoggedOutScreen('Ты вышел из аккаунта.');
+}
+
+function setFriendStatus(message){
+  const node=$('#friendStatus');
+  if(node)node.textContent=message;
+}
+async function appendPersonRow(container,profile,subtitle,actions=[]){
+  const row=document.createElement('div');row.className='person-row';
+  const avatar=document.createElement('div');avatar.className='person-avatar';
+  avatar.textContent=(profile?.display_name||'У').trim().charAt(0).toUpperCase()||'У';
+  if(profile?.avatar_path){
+    const url=await createAvatarSignedUrl(profile.avatar_path);
+    if(url){const img=document.createElement('img');img.src=url;img.alt='';avatar.textContent='';avatar.appendChild(img);}
+  }
+  const meta=document.createElement('div');meta.className='person-meta';
+  const name=document.createElement('strong');name.textContent=profile?.display_name||'Пользователь';
+  const detail=document.createElement('small');detail.textContent=subtitle||'';
+  meta.append(name,detail);row.append(avatar,meta);
+  if(actions.length){
+    const actionWrap=document.createElement('div');actionWrap.className='person-actions';
+    actions.forEach(action=>{
+      const button=document.createElement('button');button.type='button';button.textContent=action.label;
+      button.dataset[action.dataset]=action.id;actionWrap.appendChild(button);
+    });
+    row.appendChild(actionWrap);
+  }
+  container.appendChild(row);
+}
+function renderSharedTasks(rows){
+  const list=$('#sharedTaskList');list.innerHTML='';
+  if(!rows.length){list.innerHTML='<p class="community-empty">Пока нет общих задач. Выбери друга и создай первую.</p>';return;}
+  rows.forEach(task=>{
+    const row=document.createElement('article');
+    row.className='shared-task-item'+(task.is_done?' completed':'');
+    const check=document.createElement('input');check.type='checkbox';check.checked=Boolean(task.is_done);
+    check.setAttribute('aria-label','Отметить общую задачу выполненной');check.dataset.sharedToggle=task.id;
+    const main=document.createElement('div');main.className='shared-task-main';
+    const title=document.createElement('div');title.className='shared-task-title';title.textContent=task.title;
+    const meta=document.createElement('div');meta.className='shared-task-meta';
+    const subject=document.createElement('span');subject.textContent=task.subject||'Без предмета';
+    const due=document.createElement('span');due.textContent=task.due_date?'Срок: '+formatDate(task.due_date):'Без срока';
+    const partner=document.createElement('span');partner.className='shared-task-owner';
+    partner.textContent=task.owner_id===currentUser?.id?'Создана тобой':'Тебя пригласили';
+    meta.append(subject,due,partner);main.append(title,meta);row.append(check,main);
+    if(task.owner_id===currentUser?.id){
+      const remove=document.createElement('button');remove.type='button';remove.className='shared-task-delete';
+      remove.textContent='×';remove.title='Удалить общую задачу';remove.dataset.sharedDelete=task.id;row.appendChild(remove);
+    }
+    list.appendChild(row);
+  });
+}
+function renderFriendSelect(){
+  const select=$('#sharedTaskPartner'),previous=select.value;
+  select.innerHTML='';
+  const placeholder=document.createElement('option');placeholder.value='';
+  placeholder.textContent=socialFriends.length?'Выбери друга':'Сначала добавь друга';select.appendChild(placeholder);
+  socialFriends.forEach(friend=>{
+    const option=document.createElement('option');option.value=friend.id;
+    option.textContent=friend.display_name||'Друг';select.appendChild(option);
+  });
+  select.value=socialFriends.some(friend=>friend.id===previous)?previous:'';
+  select.disabled=!socialFriends.length;
+  $('#sharedTaskForm').querySelector('button[type="submit"]').disabled=!socialFriends.length;
+}
+async function refreshSocialData(){
+  if(!currentUser||!supabaseClient||!cloudReady||socialRefreshing)return;
+  socialRefreshing=true;
+  try{
+    const {data:relationships,error}=await supabaseClient.from('friendships')
+      .select('id,requester_id,addressee_id,status,created_at')
+      .or('requester_id.eq.'+currentUser.id+',addressee_id.eq.'+currentUser.id)
+      .order('created_at',{ascending:false});
+    if(error)throw error;
+    socialRelationships=relationships||[];
+    const otherIds=[...new Set(socialRelationships.map(row=>
+      row.requester_id===currentUser.id?row.addressee_id:row.requester_id
+    ))];
+    let profiles=[];
+    if(otherIds.length){
+      const profileResult=await supabaseClient.from('profiles')
+        .select('id,display_name,avatar_path,friend_code').in('id',otherIds);
+      if(profileResult.error)throw profileResult.error;
+      profiles=profileResult.data||[];
+    }
+    const byId=new Map(profiles.map(profile=>[profile.id,profile]));
+    socialFriends=socialRelationships
+      .filter(row=>row.status==='accepted')
+      .map(row=>byId.get(row.requester_id===currentUser.id?row.addressee_id:row.requester_id))
+      .filter(Boolean);
+    $('#myFriendCode').textContent=currentProfile?.friend_code||'Код недоступен';
+
+    const requests=$('#friendRequests');requests.innerHTML='';
+    const inbound=socialRelationships.filter(row=>row.status==='pending'&&row.addressee_id===currentUser.id);
+    const outbound=socialRelationships.filter(row=>row.status==='pending'&&row.requester_id===currentUser.id);
+    if(!inbound.length&&!outbound.length)requests.innerHTML='<p class="community-empty">Пока нет новых запросов.</p>';
+    else{
+      for(const row of inbound)await appendPersonRow(requests,byId.get(row.requester_id),'Хочет добавить тебя в друзья',[
+        {label:'Принять',dataset:'friendAccept',id:row.id},
+        {label:'Отклонить',dataset:'friendReject',id:row.id}
+      ]);
+      for(const row of outbound)await appendPersonRow(requests,byId.get(row.addressee_id),'Запрос отправлен · ожидает ответа',[
+        {label:'Отменить',dataset:'friendCancel',id:row.id}
+      ]);
+    }
+    const friendList=$('#friendsList');friendList.innerHTML='';
+    if(!socialFriends.length)friendList.innerHTML='<p class="community-empty">Список пока пуст. Добавь друга по его коду.</p>';
+    else{
+      for(const profile of socialFriends){
+        const rel=socialRelationships.find(row=>row.status==='accepted'&&
+          (row.requester_id===profile.id||row.addressee_id===profile.id));
+        await appendPersonRow(friendList,profile,'Вы можете создавать общие задачи',rel?[
+          {label:'Удалить',dataset:'friendRemove',id:rel.id}
+        ]:[]);
+      }
+    }
+    renderFriendSelect();
+    const shared=await supabaseClient.from('shared_tasks').select('*')
+      .order('created_at',{ascending:false}).limit(100);
+    if(shared.error)throw shared.error;
+    renderSharedTasks(shared.data||[]);
+  }catch(error){
+    console.error('StudyFlow social data failed:',error);
+    setFriendStatus(error.message||'Не удалось загрузить друзей. Проверь обновление базы данных.');
+  }finally{socialRefreshing=false;}
+}
+async function handleFriendAction(id,action){
+  if(!currentUser)return;
+  try{
+    if(action==='friendAccept'||action==='friendReject'){
+      const status=action==='friendAccept'?'accepted':'declined';
+      const {error}=await supabaseClient.from('friendships').update({status,responded_at:new Date().toISOString()})
+        .eq('id',id).eq('addressee_id',currentUser.id).eq('status','pending');
+      if(error)throw error;
+      showToast(status==='accepted'?'Вы теперь друзья':'Запрос отклонён');
+    }else{
+      const {error}=await supabaseClient.from('friendships').delete().eq('id',id)
+        .or('requester_id.eq.'+currentUser.id+',addressee_id.eq.'+currentUser.id);
+      if(error)throw error;
+      showToast(action==='friendRemove'?'Друг удалён':'Запрос отменён');
+    }
+    await refreshSocialData();
+  }catch(error){showToast(error.message||'Не удалось изменить список друзей');}
+}
+function bindSocialControls(){
+  $('#copyFriendCode').addEventListener('click',async()=>{
+    const code=currentProfile?.friend_code;
+    if(!code)return showToast('Код друга пока недоступен');
+    try{await navigator.clipboard.writeText(code);showToast('Код друга скопирован');}
+    catch{setFriendStatus('Код для копирования: '+code);}
+  });
+  $('#addFriendForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!currentUser||!cloudReady)return;
+    const code=$('#friendCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10);
+    if(code.length<6)return setFriendStatus('Проверь код: он должен содержать не менее 6 символов.');
+    const button=$('#addFriendForm button[type="submit"]');button.disabled=true;setFriendStatus('Проверяю код…');
+    try{
+      const lookup=await supabaseClient.rpc('lookup_friend_by_code',{input_code:code});
+      if(lookup.error)throw lookup.error;
+      const match=Array.isArray(lookup.data)?lookup.data[0]:lookup.data;
+      if(!match?.profile_id)throw new Error('Пользователь с таким кодом не найден.');
+      const {error}=await supabaseClient.from('friendships').insert({
+        requester_id:currentUser.id,addressee_id:match.profile_id,status:'pending'
+      });
+      if(error){
+        if(error.code==='23505')throw new Error('Запрос уже отправлен или вы уже друзья.');
+        throw error;
+      }
+      $('#friendCodeInput').value='';
+      setFriendStatus('Запрос отправлен. Друг появится в списке после подтверждения.');
+      await refreshSocialData();
+    }catch(error){setFriendStatus(error.message||'Не удалось отправить запрос.');}
+    finally{button.disabled=false;}
+  });
+  $('#friendRequests').addEventListener('click',event=>{
+    const button=event.target.closest('button');if(!button)return;
+    for(const key of ['friendAccept','friendReject','friendCancel']){
+      const id=button.dataset[key];if(id){void handleFriendAction(id,key);return;}
+    }
+  });
+  $('#friendsList').addEventListener('click',event=>{
+    const button=event.target.closest('button[data-friend-remove]');
+    if(button)void handleFriendAction(button.dataset.friendRemove,'friendRemove');
+  });
+  $('#sharedTaskForm').addEventListener('submit',async event=>{
+    event.preventDefault();if(!currentUser||!socialFriends.length)return;
+    const partner=$('#sharedTaskPartner').value,title=$('#sharedTaskTitle').value.trim();
+    if(!partner||!title)return;
+    const button=$('#sharedTaskForm button[type="submit"]');button.disabled=true;
+    try{
+      const {error}=await supabaseClient.from('shared_tasks').insert({
+        owner_id:currentUser.id,partner_id:partner,title:title.slice(0,120),
+        subject:$('#sharedTaskSubject').value.trim().slice(0,60),
+        due_date:$('#sharedTaskDue').value||null,priority:'normal',is_done:false
+      });
+      if(error)throw error;
+      $('#sharedTaskForm').reset();renderFriendSelect();
+      showToast('Общая задача создана');await refreshSocialData();
+    }catch(error){showToast(error.message||'Не удалось создать общую задачу');}
+    finally{button.disabled=!socialFriends.length;}
+  });
+  $('#sharedTaskList').addEventListener('change',async event=>{
+    const id=event.target.dataset.sharedToggle;if(!id)return;
+    try{
+      const {error}=await supabaseClient.from('shared_tasks')
+        .update({is_done:event.target.checked,updated_at:new Date().toISOString()}).eq('id',id);
+      if(error)throw error;
+      await refreshSocialData();
+    }catch(error){showToast(error.message||'Не удалось обновить общую задачу');}
+  });
+  $('#sharedTaskList').addEventListener('click',async event=>{
+    const button=event.target.closest('button[data-shared-delete]');if(!button)return;
+    try{
+      const {error}=await supabaseClient.from('shared_tasks').delete().eq('id',button.dataset.sharedDelete);
+      if(error)throw error;
+      showToast('Общая задача удалена');await refreshSocialData();
+    }catch(error){showToast(error.message||'Не удалось удалить общую задачу');}
+  });
 }
 async function initializeAuth() {
   const url = String(CONFIG.SUPABASE_URL || '');
@@ -691,10 +943,56 @@ $('#profileForm').addEventListener('submit', async event => {
     if (error) throw error;
     currentProfile = data;
     setProfileUI(currentProfile, currentUser);
+    await refreshSocialData();
     showToast('Профиль обновлён');
   } catch (error) {
     showToast(error.message || 'Не удалось сохранить профиль');
   } finally { button.disabled = false; }
+});
+async function uploadProfileAvatar(file){
+  if(!currentUser||!currentProfile)return;
+  const allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  if(!allowed[file.type])throw new Error('Поддерживаются только JPG, PNG и WebP.');
+  if(file.size>2*1024*1024)throw new Error('Файл должен быть меньше 2 МБ.');
+  const path=currentUser.id+'/avatar.'+allowed[file.type];
+  $('#avatarStatus').textContent='Загружаю изображение…';
+  const {error:uploadError}=await supabaseClient.storage.from('avatars').upload(path,file,{
+    upsert:true,contentType:file.type,cacheControl:'3600'
+  });
+  if(uploadError)throw uploadError;
+  const oldPath=currentProfile.avatar_path;
+  const {data,error}=await supabaseClient.from('profiles')
+    .update({avatar_path:path,updated_at:new Date().toISOString()})
+    .eq('id',currentUser.id).select('*').single();
+  if(error){
+    if(oldPath!==path)await supabaseClient.storage.from('avatars').remove([path]);
+    throw error;
+  }
+  currentProfile=data;
+  if(oldPath&&oldPath!==path)await supabaseClient.storage.from('avatars').remove([oldPath]);
+  await refreshOwnAvatarPresentation();
+  $('#avatarStatus').textContent='Аватарка сохранена';
+  showToast('Аватарка обновлена');
+}
+$('#avatarFile').addEventListener('change',async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  try{await uploadProfileAvatar(file);}
+  catch(error){$('#avatarStatus').textContent=error.message||'Не удалось загрузить аватарку';showToast(error.message||'Не удалось загрузить аватарку');}
+  finally{event.target.value='';}
+});
+$('#removeAvatar').addEventListener('click',async()=>{
+  if(!currentUser||!currentProfile?.avatar_path)return;
+  const oldPath=currentProfile.avatar_path;
+  try{
+    const {data,error}=await supabaseClient.from('profiles')
+      .update({avatar_path:null,updated_at:new Date().toISOString()})
+      .eq('id',currentUser.id).select('*').single();
+    if(error)throw error;
+    currentProfile=data;
+    await supabaseClient.storage.from('avatars').remove([oldPath]);
+    await refreshOwnAvatarPresentation();
+    $('#avatarStatus').textContent='Фото удалено';showToast('Аватарка удалена');
+  }catch(error){showToast(error.message||'Не удалось удалить фото');}
 });
 $('#logoutButton').addEventListener('click', async () => {
   if (!supabaseClient) return;
@@ -1249,7 +1547,7 @@ document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('cl
   document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
 }));
 $('#taskDate').min=localDate();
-bindPreferenceControls();applyPreferencesUI();
+bindPreferenceControls();bindSocialControls();applyPreferencesUI();
 updateDate();renderTasks();renderSchedule(scheduleEvents);renderPdfSchedulePreview();updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
 showAuthView('login');
