@@ -841,7 +841,7 @@ function renderSchedule(events,dayHeaders=null) {
   const groups=new Map();
   headers.forEach(day=>{
     if(!day?.date)return;
-    groups.set(day.date,{date:day.date,dayName:day.dayName||'',dateLabel:day.dateLabel||formatDate(day.date),events:[]});
+    groups.set(day.date,{date:day.date,dayName:day.dayName||'',dateLabel:formatDate(day.date),events:[]});
   });
   events.forEach(event=>{
     const key=event.date||'undated';
@@ -850,7 +850,7 @@ function renderSchedule(events,dayHeaders=null) {
       groups.set(key,{
         date:key,
         dayName:event.dayName||(dateObject?new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(dateObject):'Без даты'),
-        dateLabel:event.dateLabel||(dateObject?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(dateObject):'Без даты'),
+        dateLabel:event.date?formatDate(event.date):'Без даты',
         events:[]
       });
     }
