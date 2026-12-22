@@ -309,6 +309,8 @@ async function activateUser(user) {
 }
 function deactivateUser() {
   cloudReady = false;
+  clearTimeout(workspaceSaveTimer);
+  workspaceSaveTimer = null;
   currentUser = null;
   currentProfile = null;
   focusCount = 0;
