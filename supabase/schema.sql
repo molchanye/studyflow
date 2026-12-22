@@ -113,3 +113,60 @@ $$;
 
 revoke all on function public.consume_studyflow_ai_quota() from public, anon;
 grant execute on function public.consume_studyflow_ai_quota() to authenticated;
+
+-- Private friend-to-friend text messenger. Access is limited to accepted friends.
+create table if not exists public.friend_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  recipient_id uuid not null references auth.users(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  constraint friend_messages_no_self check (sender_id <> recipient_id)
+);
+create index if not exists friend_messages_sender_recipient_created_idx
+  on public.friend_messages (sender_id, recipient_id, created_at desc);
+create index if not exists friend_messages_recipient_sender_created_idx
+  on public.friend_messages (recipient_id, sender_id, created_at desc);
+alter table public.friend_messages enable row level security;
+
+drop policy if exists studyflow_friend_messages_select_friend on public.friend_messages;
+create policy studyflow_friend_messages_select_friend on public.friend_messages
+for select to authenticated
+using (
+  (select auth.uid()) in (sender_id, recipient_id)
+  and exists (
+    select 1 from public.friendships f
+    where f.status='accepted'
+      and (
+        (f.requester_id=friend_messages.sender_id and f.addressee_id=friend_messages.recipient_id)
+        or
+        (f.requester_id=friend_messages.recipient_id and f.addressee_id=friend_messages.sender_id)
+      )
+  )
+);
+drop policy if exists studyflow_friend_messages_insert_friend on public.friend_messages;
+create policy studyflow_friend_messages_insert_friend on public.friend_messages
+for insert to authenticated
+with check (
+  sender_id=(select auth.uid()) and sender_id<>recipient_id
+  and exists (
+    select 1 from public.friendships f
+    where f.status='accepted'
+      and (
+        (f.requester_id=sender_id and f.addressee_id=recipient_id)
+        or
+        (f.requester_id=recipient_id and f.addressee_id=sender_id)
+      )
+  )
+);
+revoke all on table public.friend_messages from anon;
+grant select, insert on table public.friend_messages to authenticated;
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='friend_messages'
+  ) then
+    alter publication supabase_realtime add table public.friend_messages;
+  end if;
+end $$;
