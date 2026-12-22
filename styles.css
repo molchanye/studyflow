@@ -732,3 +732,41 @@ html[data-theme="dark"] .timer-time{color:var(--text)}
   #assistants .load-ai-button{min-height:44px}
   #assistants .chat-form input{font-size:16px}
 }
+
+
+/* Быстрые запросы ИИ — крупные кнопки, а не мелкие теги */
+#assistants .quick-prompts{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  padding:14px;
+}
+#assistants .quick-prompts button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  min-height:56px;
+  padding:13px 15px;
+  border:1px solid #d9cbbb;
+  border-radius:9px;
+  background:#f4efe5;
+  color:#614b38;
+  font-size:13px;
+  font-weight:700;
+  line-height:1.35;
+  text-align:center;
+  white-space:normal;
+}
+#assistants .quick-prompts button:hover{
+  background:#eee4d7;
+  border-color:#cdb79f;
+}
+@media(max-width:620px){
+  #assistants .quick-prompts{gap:9px;padding:12px}
+  #assistants .quick-prompts button{min-height:58px;font-size:13px;padding:12px 10px}
+}
+@media(max-width:360px){
+  #assistants .quick-prompts{grid-template-columns:1fr}
+}
