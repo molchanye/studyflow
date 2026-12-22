@@ -1161,6 +1161,7 @@ html[data-theme="dark"] .mini-copy{color:#b4bad0}
 body.has-custom-background{background:transparent}
 body.has-custom-background::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(243,244,249,.88),rgba(243,244,249,.88)),var(--custom-bg-image);background-size:cover;background-position:center;background-repeat:no-repeat}
 body.has-custom-background .app-shell,body.has-custom-background .auth-screen{position:relative;z-index:1}
+body.has-custom-background .auth-screen{background:transparent!important}
 body.has-custom-background .sidebar{background:rgba(248,248,252,.94)}
 body.has-custom-background .topbar{background:rgba(255,255,255,.92)}
 body.has-custom-background .panel,body.has-custom-background .stat-card,body.has-custom-background .overview-shortcut,body.has-custom-background .background-settings,body.has-custom-background .rules-note{background:rgba(255,255,255,.92)}
