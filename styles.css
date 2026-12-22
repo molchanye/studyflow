@@ -2139,3 +2139,37 @@ html[data-reduce-motion="true"] .nav-link{animation:none!important;transition:no
   .content-grid{grid-template-columns:minmax(0,1.2fr) minmax(270px,.9fr);gap:12px}
   .lower-grid{grid-template-columns:minmax(0,1.2fr) minmax(270px,.9fr);gap:12px}
 }
+
+
+/* Tasks and shared tasks inside the date-based schedule */
+.schedule-create-actions{display:flex;flex-wrap:wrap;gap:14px;margin:-3px 0 14px}
+.schedule-create-actions .text-button{font-size:11px}
+.schedule-event.schedule-task-event .event-time{font-size:10px}
+.schedule-event.personal-task .event-divider{background:var(--sf-teal,#3a8b81)}
+.schedule-event.shared-task .event-divider{background:var(--sf-coral,#ca826d)}
+.schedule-event.is-complete .event-name{opacity:.64;text-decoration:line-through}
+.event-note.is-personal-task{background:rgba(58,139,129,.12);color:#397f76}
+.event-note.is-shared-task{background:rgba(202,130,109,.13);color:#a76c59}
+.event-note.is-complete{opacity:.78}
+html[data-theme="dark"] .event-note.is-personal-task{background:rgba(112,183,169,.16);color:#8ed0c3}
+html[data-theme="dark"] .event-note.is-shared-task{background:rgba(221,160,140,.16);color:#e2ac98}
+
+@media(min-width:1240px){
+  .rail-card-heading{min-width:0}
+  .rail-card-toggle{
+    display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;
+    padding:0;border:1px solid var(--sf-line);border-radius:8px;
+    background:var(--sf-surface-soft);color:var(--sf-muted);
+    font-size:17px;line-height:1;cursor:pointer;
+    transition:background .18s,border-color .18s,transform .18s;
+  }
+  .rail-card-toggle:hover{background:var(--sf-surface-tint);border-color:var(--sf-line-strong)}
+  .rail-card.is-collapsed .rail-card-toggle{transform:rotate(-90deg)}
+  .rail-card.is-collapsed{padding-bottom:12px}
+  .rail-card-body[hidden]{display:none!important}
+}
+html[data-theme="dark"] .rail-card-toggle{background:#1b2638;border-color:#35445a;color:#c3cee0}
+@media(max-width:620px){
+  .schedule-create-actions{gap:10px}
+  .schedule-create-actions .text-button{font-size:10px}
+}
