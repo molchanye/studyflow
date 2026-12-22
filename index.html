@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101426">
+  <meta name="description" content="StudyFlow — бесплатный учебный планировщик с задачами, расписанием и локальными ИИ-помощниками.">
+  <title>StudyFlow — умный учебный планировщик</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Основная навигация">
+      <a class="brand" href="#overview" aria-label="StudyFlow — главная">
+        <span class="brand-mark">S</span>
+        <span class="brand-name">Study<span>Flow</span></span>
+      </a>
+
+      <div class="side-caption">РАБОЧЕЕ ПРОСТРАНСТВО</div>
+      <nav class="main-nav">
+        <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Обзор</a>
+        <a class="nav-link" href="#tasks"><span class="nav-icon">✓</span>Мои задачи</a>
+        <a class="nav-link" href="#schedule"><span class="nav-icon">▦</span>Расписание</a>
+        <a class="nav-link" href="#focus"><span class="nav-icon">◷</span>Фокус-сессия</a>
+        <a class="nav-link" href="#assistants"><span class="nav-icon">✧</span>ИИ-помощники</a>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="mini-card">
+          <div class="mini-spark">✦ StudyFlow AI</div>
+          <div class="mini-title">Твоя учёба — под контролем</div>
+          <div class="mini-copy">Планируй небольшими шагами, следи за сроками и оставляй время на отдых.</div>
+        </div>
+        <div class="profile-row">
+          <div class="avatar">S</div>
+          <div><div class="profile-name">Мой учебный профиль</div><div class="profile-status">Данные хранятся в этом браузере</div></div>
+          <span class="profile-more">···</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-content" id="overview">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Открыть меню">☰</button>
+        <div class="breadcrumb">МОЁ ПРОСТРАНСТВО <span>/</span> ОБЗОР</div>
+        <div class="topbar-right">
+          <div class="today-label" id="todayLabel"></div>
+          <div class="top-avatar" aria-hidden="true">S</div>
+        </div>
+      </header>
+
+      <section class="welcome-row">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> ТВОЙ ЛИЧНЫЙ УЧЕБНЫЙ ПОМОЩНИК</div>
+          <h1>Учись спокойно.<br><span>Успевай больше.</span></h1>
+          <p class="welcome-copy">Все задания, расписание и дедлайны — в одном месте. А ИИ-помощники помогут разобраться с темами и составить план.</p>
+        </div>
+        <div class="date-card" aria-label="Сегодняшняя дата">
+          <div class="date-card-label">СЕГОДНЯ</div>
+          <div class="date-card-day" id="dateDay">—</div>
+          <div class="date-card-month" id="dateMonth">—</div>
+          <div class="date-card-glow"></div>
+        </div>
+      </section>
+
+      <section class="stats-grid" aria-label="Статистика задач">
+        <article class="stat-card stat-primary">
+          <div class="stat-top"><span>АКТИВНЫЕ ЗАДАЧИ</span><span class="stat-icon">▤</span></div>
+          <div class="stat-value" id="activeCount">0</div>
+          <div class="stat-note">Задания, которые ещё предстоит выполнить</div>
+          <div class="stat-line"><span id="activeLine"></span></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span>ВЫПОЛНЕНО</span><span class="stat-icon green">✓</span></div>
+          <div class="stat-value" id="doneCount">0</div>
+          <div class="stat-note">Отмеченные выполненными задания</div>
+          <div class="stat-line"><span class="green-line" id="doneLine"></span></div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-top"><span>СКОРО ДЕДЛАЙН</span><span class="stat-icon orange">◷</span></div>
+          <div class="stat-value" id="urgentCount">0</div>
+          <div class="stat-note">Задачи со сроком в ближайшие 2 дня</div>
+          <div class="stat-line"><span class="orange-line" id="urgentLine"></span></div>
+        </article>
+      </section>
+
+      <div class="content-grid">
+        <section class="panel" id="tasks">
+          <div class="panel-heading">
+            <div><div class="section-kicker">ТВОЙ СПИСОК</div><h2>Учебные задачи</h2></div>
+            <button class="text-button" id="showAddTask" type="button">＋ Добавить задачу</button>
+          </div>
+
+          <form class="task-form hidden" id="taskForm">
+            <div class="form-grid">
+              <label>Название задания
+                <input id="taskTitle" type="text" maxlength="120" placeholder="Например, решить упражнения" required>
+              </label>
+              <label>Предмет
+                <input id="taskSubject" type="text" maxlength="60" placeholder="Математика">
+              </label>
+              <label>Дедлайн
+                <input id="taskDate" type="date">
+              </label>
+              <label>Приоритет
+                <select id="taskPriority">
+                  <option value="normal">Обычный</option>
+                  <option value="high">Высокий</option>
+                  <option value="low">Низкий</option>
+                </select>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="button button-quiet" id="cancelTask" type="button">Отмена</button>
+              <button class="button button-primary" type="submit">Сохранить задачу</button>
+            </div>
+          </form>
+
+          <div class="empty-state" id="emptyTasks">
+            <div class="empty-icon">✧</div>
+            <strong>Пока нет учебных задач</strong>
+            <span>Добавь первое задание, чтобы начать планирование.</span>
+            <button class="button button-primary" id="emptyAddTask" type="button">Добавить первую задачу</button>
+          </div>
+          <div class="task-list hidden" id="taskList"></div>
+          <div class="panel-footer">
+            <span id="taskFooter">0 активных · данные этого браузера</span>
+            <a href="#tasks" id="clearDone">Очистить выполненные</a>
+          </div>
+        </section>
+
+        <section class="panel focus-panel" id="focus">
+          <div class="panel-heading">
+            <div><div class="section-kicker">ВРЕМЯ ДЛЯ СЕБЯ</div><h2>Фокус-сессия</h2></div>
+            <span class="focus-badge">POMODORO</span>
+          </div>
+          <div class="timer-wrap">
+            <div class="timer-ring"><div class="timer-inner">
+              <div class="timer-time" id="timerDisplay">25:00</div>
+              <div class="timer-sub">МИНУТ ФОКУСА</div>
+            </div></div>
+          </div>
+          <p class="timer-hint" id="timerHint">25 минут на одну задачу. Затем — короткий перерыв.</p>
+          <div class="timer-actions">
+            <button class="button button-primary" id="timerStart" type="button">Начать фокус</button>
+            <button class="button button-quiet" id="timerReset" type="button">Сбросить</button>
+          </div>
+          <div class="focus-foot"><span>✦ Один шаг за раз</span><span id="focusSessions">0 сессий сегодня</span></div>
+        </section>
+      </div>
+
+      <div class="content-grid lower-grid">
+        <section class="panel" id="schedule">
+          <div class="panel-heading">
+            <div><div class="section-kicker">ТВОИ ЗАНЯТИЯ</div><h2>Расписание</h2></div>
+            <label class="upload-button" for="scheduleFile">↑ Загрузить .ics</label>
+            <input id="scheduleFile" type="file" accept=".ics,text/calendar" hidden>
+          </div>
+          <p class="schedule-description">Импортируй календарь в формате ICS или посмотри пример расписания.</p>
+          <div class="schedule-list" id="scheduleList">
+            <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Можно загрузить файл календаря или посмотреть пример.</small></div></div>
+          </div>
+          <div class="schedule-actions">
+            <button class="text-button" id="demoSchedule" type="button">Показать пример расписания</button>
+            <span id="scheduleStatus">Ожидает загрузки календаря</span>
+          </div>
+        </section>
+
+        <section class="panel" id="assistants">
+          <div class="panel-heading">
+            <div><div class="section-kicker">ТВОЯ КОМАНДА</div><h2>ИИ-помощники</h2></div>
+            <span class="focus-badge">4 АГЕНТА</span>
+          </div>
+          <p class="agents-intro">Выбери помощника под свою задачу. На совместимом устройстве ответы генерируются локально.</p>
+          <div class="agent-list">
+            <button class="agent-item selected" data-agent="tutor" type="button">
+              <span class="agent-avatar tutor-avatar">✎</span><span class="agent-info"><strong>Репетитор</strong><small>Объясняет школьные темы</small></span><span class="agent-arrow">›</span>
+            </button>
+            <button class="agent-item" data-agent="planner" type="button">
+              <span class="agent-avatar planner-avatar">▦</span><span class="agent-info"><strong>Планировщик</strong><small>Разбивает дела на шаги</small></span><span class="agent-arrow">›</span>
+            </button>
+            <button class="agent-item" data-agent="deadline" type="button">
+              <span class="agent-avatar deadline-avatar">◷</span><span class="agent-info"><strong>Дедлайн-менеджер</strong><small>Помогает выбрать приоритет</small></span><span class="agent-arrow">›</span>
+            </button>
+            <button class="agent-item" data-agent="focus" type="button">
+              <span class="agent-avatar focus-avatar">✧</span><span class="agent-info"><strong>Коуч фокуса</strong><small>Помогает сосредоточиться</small></span><span class="agent-arrow">›</span>
+            </button>
+          </div>
+          <div class="agent-chat">
+            <div class="chat-top">
+              <span class="chat-online"></span><span id="chatAgentName">Репетитор на связи</span>
+              <span class="demo-mode" id="aiMode">ДЕМО-РЕЖИМ</span>
+              <button class="load-ai-button" id="loadAI" type="button">Загрузить ИИ на этом устройстве</button>
+            </div>
+            <div class="chat-messages" id="chatMessages" aria-live="polite">
+              <div class="assistant-bubble">Привет! Какую тему разберём? Напиши вопрос, и я помогу начать.</div>
+            </div>
+            <form class="chat-form" id="chatForm">
+              <input id="agentMessage" type="text" maxlength="1500" placeholder="Напиши свой вопрос..." autocomplete="off" aria-label="Сообщение помощнику">
+              <button type="submit" aria-label="Отправить сообщение">↑</button>
+            </form>
+            <div class="chat-disclaimer">Локальный ИИ работает на совместимых устройствах с WebGPU. В демонстрационном режиме показываются примеры подсказок.</div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="page-footer">
+        <span>STUDYFLOW · УЧИСЬ СПОКОЙНО</span>
+        <span>Бесплатный учебный планировщик</span>
+      </footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
