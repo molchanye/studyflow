@@ -427,6 +427,7 @@ async function activateUser(user) {
       cloudReady = true;
       setProfileUI(currentProfile, currentUser);
       showLoggedInScreen();
+      $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
       renderTasks();
       renderSchedule(scheduleEvents);
       renderPdfSchedulePreview();
@@ -450,6 +451,10 @@ async function activateUser(user) {
   }
 }
 function deactivateUser() {
+  stopTimer();
+  timerDurationSeconds = DEFAULT_PREFERENCES.focusMinutes * 60;
+  timerSeconds = timerDurationSeconds;
+  updateTimer();
   cloudReady = false;
   clearTimeout(workspaceSaveTimer);
   workspaceSaveTimer = null;
@@ -798,15 +803,18 @@ $('#importTasksFile').addEventListener('change', async event => {
     tasks = valid; saveTasks(); renderTasks();
     if (parsed.preferences && typeof parsed.preferences === 'object') { preferences = normalizePreferences(parsed.preferences); savePreferences(); }
     if (Array.isArray(parsed.scheduleEvents)) {
-      scheduleEvents = parsed.scheduleEvents.filter(item => item && typeof item.title === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date || '')).slice(0,500);
-      saveSchedule(); renderSchedule(scheduleEvents);
+      scheduleEvents = parsed.scheduleEvents.filter(item => item && typeof item.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.date || '')).slice(0,500);
+      saveSchedule();
       $('#scheduleStatus').textContent = `Восстановлено событий: ${scheduleEvents.length}`;
     }
     if (parsed.pdfScheduleData && typeof parsed.pdfScheduleData.text === 'string') {
       pdfScheduleData = { name: String(parsed.pdfScheduleData.name || 'Расписание.pdf'), pages: Number(parsed.pdfScheduleData.pages || 0), eventsCount: Number(parsed.pdfScheduleData.eventsCount || 0), days: Array.isArray(parsed.pdfScheduleData.days) ? parsed.pdfScheduleData.days.slice(0,60) : [], uploadedAt: parsed.pdfScheduleData.uploadedAt || new Date().toISOString(), text: parsed.pdfScheduleData.text.slice(0,14000) };
       savePdfSchedule(); renderPdfSchedulePreview();
       $('#scheduleStatus').textContent = 'Восстановлено PDF-расписание';
+    } else if (Array.isArray(parsed.scheduleEvents)) {
+      pdfScheduleData = null; savePdfSchedule(); renderPdfSchedulePreview();
     }
+    if (Array.isArray(parsed.scheduleEvents)) renderSchedule(scheduleEvents, pdfScheduleData?.days || []);
     showToast(`Импортировано задач: ${valid.length}`);
   } catch (error) {
     showToast(error.message || 'Не удалось прочитать резервную копию');
@@ -960,7 +968,7 @@ $('#demoSchedule').addEventListener('click', () => {
   const today = new Date();
   const make = (offset, hour, minute, title) => { const date = new Date(today); date.setDate(today.getDate()+offset); const dateKey = localDate(date); return { title, date:dateKey, time:`${hour}:${minute}`, dateLabel:new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'}).format(date), stamp:`${dateKey}T${hour}:${minute}` }; };
   const events = [make(0,'09','00','Математика'),make(0,'11','30','Английский язык'),make(1,'10','00','История'),make(2,'12','15','Информатика')];
-  scheduleEvents = events; saveSchedule(); renderSchedule(scheduleEvents); $('#scheduleStatus').textContent = 'Пример расписания сохранён в этом браузере';
+  scheduleEvents = events; saveSchedule(); renderSchedule(scheduleEvents, []); $('#scheduleStatus').textContent = 'Пример расписания сохранён в аккаунте';
 });
 
 function updateTimer() {
@@ -980,8 +988,8 @@ $('#timerStart').addEventListener('click', () => {
 $('#timerBreak').addEventListener('click', () => {
   stopTimer();timerSeconds=preferences.breakMinutes*60;timerDurationSeconds=preferences.breakMinutes*60;updateTimer();
   $('#timerStart').textContent='Начать перерыв';
-  $('#timerHint').textContent = 'Пять минут отдыха. Отойди от экрана, если можешь.';
-  showToast('Таймер перерыва установлен на 5 минут');
+  $('#timerHint').textContent = 'Перерыв ' + preferences.breakMinutes + ' минут. Отдохни и вернись к задаче, когда будешь готов.';
+  showToast('Таймер перерыва установлен на ' + preferences.breakMinutes + ' минут');
 });
 $('#timerReset').addEventListener('click', () => {
   stopTimer(); timerSeconds=timerDurationSeconds; updateTimer();
