@@ -51,6 +51,7 @@ let workspaceActivationUserId = null;
 let socialFriends = [];
 let socialRelationships = [];
 let socialRefreshing = false;
+let socialRefreshQueued = false;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -107,7 +108,7 @@ function applyPreferencesUI() {
     blue:{main:'#527a9c',soft:'rgba(82,122,156,.15)'},
     plum:{main:'#826078',soft:'rgba(130,96,120,.15)'}
   };
-  const accent=accentMap[preferences.accent]||accentMap.violet;
+  const accent=accentMap[preferences.accent]||accentMap.terracotta;
   root.dataset.theme=preferences.theme;
   root.dataset.density=preferences.density;
   root.dataset.reduceMotion=String(preferences.reduceMotion);
@@ -670,7 +671,8 @@ function renderFriendSelect(){
   $('#sharedTaskForm').querySelector('button[type="submit"]').disabled=!socialFriends.length;
 }
 async function refreshSocialData(){
-  if(!currentUser||!supabaseClient||!cloudReady||socialRefreshing)return;
+  if(!currentUser||!supabaseClient||!cloudReady)return;
+  if(socialRefreshing){socialRefreshQueued=true;return;}
   socialRefreshing=true;
   try{
     const {data:relationships,error}=await supabaseClient.from('friendships')
@@ -728,7 +730,10 @@ async function refreshSocialData(){
   }catch(error){
     console.error('StudyFlow social data failed:',error);
     setFriendStatus(error.message||'Не удалось загрузить друзей. Проверь обновление базы данных.');
-  }finally{socialRefreshing=false;}
+  }finally{
+    socialRefreshing=false;
+    if(socialRefreshQueued){socialRefreshQueued=false;void refreshSocialData();}
+  }
 }
 async function handleFriendAction(id,action){
   if(!currentUser)return;
