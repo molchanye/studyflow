@@ -38,17 +38,23 @@ let timerDurationSeconds = 25 * 60;
 let timerHandle = null;
 let focusCount = Number(localStorage.getItem(`studyflow.focus.${localDate()}`) || 0);
 let toastHandle = null;
-let localEngine = null;
-let localEngineLoading = null;
-const LOCAL_MODEL_ID = 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC';
-const WEBLLM_MODULE_URL = 'https://esm.run/@mlc-ai/web-llm';
+let supabaseClient = null;
+let currentUser = null;
+let currentProfile = null;
+let cloudReady = false;
+let workspaceSaveTimer = null;
+let workspaceActivation = null;
+let workspaceActivationUserId = null;
+let cloudSyncWarningShown = false;
+const CONFIG = window.STUDYFLOW_CONFIG || {};
+const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
 const chatHistory = loadChatHistory();
 
 function loadTasks() {
   try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); return Array.isArray(saved) ? saved : []; }
   catch { return []; }
 }
-function saveTasks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+function saveTasks() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); queueWorkspaceSync(); }
 function loadSchedule() {
   try {
     const saved = JSON.parse(localStorage.getItem(SCHEDULE_STORAGE_KEY) || '[]');
@@ -57,6 +63,7 @@ function loadSchedule() {
 }
 function saveSchedule() {
   localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(scheduleEvents));
+  queueWorkspaceSync();
 }
 function loadPdfSchedule() {
   try {
@@ -79,6 +86,7 @@ function savePdfSchedule() {
   } catch {
     showToast('Не удалось сохранить текст PDF: файл слишком большой для хранилища браузера');
   }
+  queueWorkspaceSync();
 }
 function renderPdfSchedulePreview() {
   const panel = $('#pdfSchedulePreview');
@@ -164,7 +172,327 @@ function loadChatHistory() {
 function saveChatHistory() {
   try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory)); }
   catch { showToast('Не удалось сохранить историю чата: недостаточно места'); }
+  queueWorkspaceSync();
 }
+
+function setAuthMessage(message, type = 'info') {
+  const node = $('#authMessage');
+  if (!node) return;
+  node.textContent = message;
+  node.dataset.type = type;
+}
+function showAuthView(view) {
+  $('#authLoginView').classList.toggle('hidden', view !== 'login');
+  $('#authSignupView').classList.toggle('hidden', view !== 'signup');
+  setAuthMessage('');
+}
+function showLoggedOutScreen(message = '') {
+  $('#authScreen').classList.remove('hidden');
+  $('#appShell').classList.add('hidden');
+  if (message) setAuthMessage(message);
+}
+function showLoggedInScreen() {
+  $('#authScreen').classList.add('hidden');
+  $('#appShell').classList.remove('hidden');
+}
+function setProfileUI(profile, user) {
+  const name = profile?.display_name || 'Ученик';
+  const email = user?.email || '';
+  const initial = name.trim().charAt(0).toUpperCase() || 'У';
+  $('#sidebarAvatar').textContent = initial;
+  $('#topProfileButton').textContent = initial;
+  $('#sidebarProfileName').textContent = name;
+  $('#sidebarProfileEmail').textContent = email;
+  $('#profileDisplayName').value = name;
+  $('#profileEmail').value = email;
+  $('#profileDataNote').textContent = 'Задачи, расписание и история ИИ синхронизируются с этим аккаунтом.';
+}
+function applyWorkspace(workspace) {
+  tasks = Array.isArray(workspace?.tasks) ? workspace.tasks : [];
+  scheduleEvents = Array.isArray(workspace?.schedule_events) ? workspace.schedule_events : [];
+  pdfScheduleData = workspace?.pdf_schedule && typeof workspace.pdf_schedule.text === 'string'
+    ? workspace.pdf_schedule : null;
+  const storedChats = workspace?.chat_history && typeof workspace.chat_history === 'object'
+    ? workspace.chat_history : {};
+  for (const key of Object.keys(chatHistory)) {
+    chatHistory[key] = Array.isArray(storedChats[key]) ? storedChats[key].slice(-12) : [];
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(scheduleEvents));
+  if (pdfScheduleData) localStorage.setItem(SCHEDULE_PDF_STORAGE_KEY, JSON.stringify(pdfScheduleData));
+  else localStorage.removeItem(SCHEDULE_PDF_STORAGE_KEY);
+  localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatHistory));
+}
+function workspacePayload() {
+  return {
+    user_id: currentUser.id,
+    tasks,
+    schedule_events: scheduleEvents,
+    pdf_schedule: pdfScheduleData,
+    chat_history: chatHistory,
+    updated_at: new Date().toISOString()
+  };
+}
+function queueWorkspaceSync() {
+  if (!cloudReady || !supabaseClient || !currentUser) return;
+  clearTimeout(workspaceSaveTimer);
+  workspaceSaveTimer = setTimeout(async () => {
+    try {
+      const { error } = await supabaseClient
+        .from('studyflow_workspaces')
+        .upsert(workspacePayload(), { onConflict: 'user_id' });
+      if (error) throw error;
+      cloudSyncWarningShown = false;
+    } catch (error) {
+      console.error('StudyFlow cloud sync failed:', error);
+      if (!cloudSyncWarningShown) {
+        showToast('Не удалось синхронизировать данные. Проверь соединение и настройки базы.');
+        cloudSyncWarningShown = true;
+      }
+    }
+  }, 650);
+}
+async function activateUser(user) {
+  if (workspaceActivation && workspaceActivationUserId === user.id) return workspaceActivation;
+  if (currentUser?.id === user.id && cloudReady) return;
+  workspaceActivationUserId = user.id;
+  workspaceActivation = (async () => {
+    cloudReady = false;
+    currentUser = user;
+    try {
+      let { data: profile, error: profileError } = await supabaseClient
+        .from('profiles').select('*').eq('id', user.id).maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile) {
+        const created = await supabaseClient.from('profiles')
+          .insert({ id: user.id, display_name: String(user.user_metadata?.display_name || 'Ученик').slice(0,48) })
+          .select('*').single();
+        if (created.error) throw created.error;
+        profile = created.data;
+      }
+      currentProfile = profile;
+      const result = await supabaseClient.from('studyflow_workspaces')
+        .select('*').eq('user_id', user.id).maybeSingle();
+      if (result.error) throw result.error;
+      if (result.data) {
+        applyWorkspace(result.data);
+      } else {
+        const { error } = await supabaseClient.from('studyflow_workspaces')
+          .insert(workspacePayload());
+        if (error) throw error;
+      }
+      cloudReady = true;
+      setProfileUI(currentProfile, currentUser);
+      showLoggedInScreen();
+      renderTasks();
+      renderSchedule(scheduleEvents);
+      renderPdfSchedulePreview();
+      selectAgent(selectedAgent);
+      void checkAIService();
+    } catch (error) {
+      console.error('StudyFlow profile/workspace load failed:', error);
+      cloudReady = false;
+      currentUser = null;
+      currentProfile = null;
+      await supabaseClient.auth.signOut();
+      showLoggedOutScreen('Не удалось загрузить профиль. Проверь, что SQL-схема из supabase/schema.sql выполнена в Supabase.');
+    }
+  })();
+  try { await workspaceActivation; }
+  finally {
+    if (workspaceActivationUserId === user.id) {
+      workspaceActivation = null;
+      workspaceActivationUserId = null;
+    }
+  }
+}
+function deactivateUser() {
+  cloudReady = false;
+  currentUser = null;
+  currentProfile = null;
+  tasks = [];
+  scheduleEvents = [];
+  pdfScheduleData = null;
+  for (const key of Object.keys(chatHistory)) chatHistory[key] = [];
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(SCHEDULE_STORAGE_KEY);
+  localStorage.removeItem(SCHEDULE_PDF_STORAGE_KEY);
+  localStorage.removeItem(CHAT_STORAGE_KEY);
+  renderTasks();
+  renderSchedule([]);
+  renderPdfSchedulePreview();
+  showLoggedOutScreen('Ты вышел из аккаунта.');
+}
+async function initializeAuth() {
+  const url = String(CONFIG.SUPABASE_URL || '');
+  const key = String(CONFIG.SUPABASE_ANON_KEY || '');
+  if (!url.startsWith('https://') || !key || url.includes('YOUR-PROJECT') || key.includes('YOUR_SUPABASE')) {
+    $('#authConfigWarning').classList.remove('hidden');
+    setAuthMessage('Сначала настрой Supabase в config.js и выполни инструкцию в README_SETUP_RU.md.', 'error');
+    return;
+  }
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    supabaseClient = createClient(url, key, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    if (data.session?.user) await activateUser(data.session.user);
+    else showLoggedOutScreen();
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') && session?.user) {
+        setTimeout(() => { void activateUser(session.user); }, 0);
+      } else if (event === 'SIGNED_OUT') {
+        deactivateUser();
+      } else if (event === 'PASSWORD_RECOVERY') {
+        $('#profileModal').classList.remove('hidden');
+        $('#profileDataNote').textContent = 'Ссылка для восстановления подтверждена. Введи новый пароль в поле ниже.';
+        $('#newPasswordPanel').classList.remove('hidden');
+      }
+    });
+  } catch (error) {
+    console.error('Supabase initialization failed:', error);
+    showLoggedOutScreen('Не удалось подключиться к сервису авторизации. Проверь config.js и интернет.');
+  }
+}
+$('#showSignup').addEventListener('click', () => showAuthView('signup'));
+$('#showLogin').addEventListener('click', () => showAuthView('login'));
+$('#loginForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!supabaseClient) return setAuthMessage('Supabase ещё не настроен.', 'error');
+  const button = $('#loginForm button[type="submit"]');
+  button.disabled = true;
+  button.textContent = 'Входим…';
+  try {
+    const { error } = await supabaseClient.auth.signInWithPassword({
+      email: $('#loginEmail').value.trim(),
+      password: $('#loginPassword').value
+    });
+    if (error) throw error;
+    setAuthMessage('Вход выполнен. Загружаем твой профиль…', 'success');
+  } catch (error) {
+    setAuthMessage(error.message || 'Не удалось войти. Проверь почту и пароль.', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Войти в StudyFlow';
+  }
+});
+$('#signupForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!supabaseClient) return setAuthMessage('Supabase ещё не настроен.', 'error');
+  const button = $('#signupForm button[type="submit"]');
+  button.disabled = true;
+  button.textContent = 'Создаём аккаунт…';
+  try {
+    const email = $('#signupEmail').value.trim();
+    const name = $('#signupName').value.trim().slice(0,48);
+    const { data, error } = await supabaseClient.auth.signUp({
+      email, password: $('#signupPassword').value,
+      options: { data: { display_name: name }, emailRedirectTo: window.location.href.split('#')[0] }
+    });
+    if (error) throw error;
+    if (data.session?.user) {
+      setAuthMessage('Аккаунт создан. Загружаем профиль…', 'success');
+      await activateUser(data.session.user);
+    } else {
+      setAuthMessage('Аккаунт создан. Подтверди адрес электронной почты по ссылке из письма, затем войди. Для отправки писем администратор должен настроить SMTP в Supabase.', 'success');
+    }
+  } catch (error) {
+    setAuthMessage(error.message || 'Не удалось создать аккаунт.', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Создать аккаунт';
+  }
+});
+$('#forgotPassword').addEventListener('click', async () => {
+  if (!supabaseClient) return setAuthMessage('Supabase ещё не настроен.', 'error');
+  const email = $('#loginEmail').value.trim();
+  if (!email) return setAuthMessage('Сначала введи свой адрес электронной почты в поле выше.', 'error');
+  try {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.href.split('#')[0]
+    });
+    if (error) throw error;
+    setAuthMessage('Если аккаунт существует, инструкция по восстановлению отправлена на почту.', 'success');
+  } catch (error) {
+    setAuthMessage(error.message || 'Не удалось отправить письмо для восстановления.', 'error');
+  }
+});
+$('#openProfile').addEventListener('click', () => $('#profileModal').classList.remove('hidden'));
+$('#topProfileButton').addEventListener('click', () => $('#profileModal').classList.remove('hidden'));
+$('#closeProfile').addEventListener('click', () => $('#profileModal').classList.add('hidden'));
+$('#profileModal').addEventListener('click', event => {
+  if (event.target === $('#profileModal')) $('#profileModal').classList.add('hidden');
+});
+$('#profileForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!currentUser) return;
+  const displayName = $('#profileDisplayName').value.trim().slice(0,48);
+  if (!displayName) return;
+  const button = $('#profileForm button[type="submit"]');
+  button.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.from('profiles')
+      .update({ display_name: displayName, updated_at: new Date().toISOString() })
+      .eq('id', currentUser.id).select('*').single();
+    if (error) throw error;
+    currentProfile = data;
+    setProfileUI(currentProfile, currentUser);
+    showToast('Профиль обновлён');
+  } catch (error) {
+    showToast(error.message || 'Не удалось сохранить профиль');
+  } finally { button.disabled = false; }
+});
+$('#logoutButton').addEventListener('click', async () => {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) showToast(error.message || 'Не удалось выйти из аккаунта');
+  $('#profileModal').classList.add('hidden');
+});
+$('#passwordResetForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const password = $('#newPassword').value;
+  if (password.length < 8) return showToast('Пароль должен содержать минимум 8 символов');
+  const button = $('#passwordResetForm button[type="submit"]');
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.auth.updateUser({ password });
+    if (error) throw error;
+    $('#newPassword').value = '';
+    $('#newPasswordPanel').classList.add('hidden');
+    $('#profileDataNote').textContent = 'Пароль успешно изменён.';
+    showToast('Пароль обновлён');
+  } catch (error) {
+    showToast(error.message || 'Не удалось изменить пароль');
+  } finally { button.disabled = false; }
+});
+async function checkAIService() {
+  if (!AI_WORKER_URL || AI_WORKER_URL.includes('YOUR-WORKER')) {
+    setAIStatus('ИИ НЕ НАСТРОЕН');
+    if ($('#aiHint')) $('#aiHint').textContent = 'Серверный ИИ ещё не подключён. Администратор должен развернуть Cloudflare Worker и указать его URL в config.js.';
+    return false;
+  }
+  try {
+    const healthUrl = AI_WORKER_URL.replace(/\/api\/chat\/?$/, '') + '/health';
+    const response = await fetch(healthUrl, { method: 'GET' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const info = await response.json();
+    setAIStatus('ИИ СЕРВЕРА ГОТОВ');
+    if ($('#aiHint')) $('#aiHint').textContent = 'ИИ работает на сервере StudyFlow. Все вошедшие пользователи обращаются к общей модели; твои данные передаются только вместе с запросом и не используются для входа.';
+    if ($('#loadAI')) {
+      $('#loadAI').textContent = 'Проверить подключение';
+      $('#loadAI').disabled = false;
+    }
+    return Boolean(info.ok);
+  } catch (error) {
+    setAIStatus('СЕРВЕР НЕДОСТУПЕН');
+    if ($('#aiHint')) $('#aiHint').textContent = 'Не удалось связаться с сервером ИИ. Проверь публикацию Worker и URL в config.js.';
+    return false;
+  }
+}
+$('#loadAI').addEventListener('click', checkAIService);
+
 function localDate(date = new Date()) {
   const y = date.getFullYear(); const m = String(date.getMonth()+1).padStart(2,'0'); const d = String(date.getDate()).padStart(2,'0');
   return `${y}-${m}-${d}`;
