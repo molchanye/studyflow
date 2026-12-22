@@ -57,6 +57,8 @@ let socialRelationships = [];
 let socialRefreshing = false;
 let socialRefreshQueued = false;
 let socialRealtimeChannel = null;
+let activeMessageFriendId = null;
+let friendMessageLoadToken = 0;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -108,10 +110,10 @@ function savePreferences() {
 function applyPreferencesUI() {
   const root=document.documentElement;
   const accentMap={
-    terracotta:{main:'#5368dc',soft:'rgba(83,104,220,.13)'},
-    forest:{main:'#218f83',soft:'rgba(33,143,131,.13)'},
-    blue:{main:'#328fc4',soft:'rgba(50,143,196,.13)'},
-    plum:{main:'#9070c2',soft:'rgba(144,112,194,.13)'}
+    terracotta:{main:'#526b9a',soft:'rgba(82,107,154,.13)'},
+    forest:{main:'#347f78',soft:'rgba(52,127,120,.13)'},
+    blue:{main:'#688db4',soft:'rgba(104,141,180,.14)'},
+    plum:{main:'#8879a5',soft:'rgba(136,121,165,.14)'}
   };
   const accent=accentMap[preferences.accent]||accentMap.terracotta;
   root.dataset.theme=preferences.theme;
@@ -252,19 +254,6 @@ function savePdfSchedule() {
     showToast('Не удалось сохранить текст PDF: файл слишком большой для хранилища браузера');
   }
   queueWorkspaceSync();
-}
-function renderPdfSchedulePreview() {
-  const panel = $('#pdfSchedulePreview');
-  if (!panel) return;
-  if (!pdfScheduleData?.text) {
-    panel.classList.add('hidden');
-    return;
-  }
-  panel.classList.remove('hidden');
-  $('#pdfScheduleName').textContent = pdfScheduleData.name || 'Расписание из PDF';
-  const count=Number(pdfScheduleData.eventsCount||0);
-  $('#pdfScheduleMeta').textContent=(count?count+' занятий распознано · ':'')+(pdfScheduleData.pages||'?')+' стр. · данные доступны ИИ-помощникам';
-  $('#pdfScheduleText').textContent = pdfScheduleData.text.slice(0,4500);
 }
 async function loadPdfJs() {
   if(!pdfjsModulePromise){
@@ -652,7 +641,7 @@ async function activateUser(user) {
       $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
       renderTasks();
       renderSchedule(scheduleEvents);
-      renderPdfSchedulePreview();
+      
       selectAgent(selectedAgent);
       void checkAIService();
       void refreshSocialData();
@@ -687,6 +676,8 @@ function deactivateUser() {
   currentProfile = null;
   focusCount=0;
   socialFriends=[];socialRelationships=[];
+  resetFriendMessenger('Войди, чтобы отправлять сообщения друзьям.');
+  void renderMessengerContacts();
   $('#myFriendCode').textContent='—';
   $('#friendRequests').innerHTML='<p class="community-empty">Войди, чтобы увидеть запросы.</p>';
   $('#friendsList').innerHTML='<p class="community-empty">Войди, чтобы увидеть друзей.</p>';
@@ -704,7 +695,7 @@ function deactivateUser() {
   localStorage.removeItem(CHAT_STORAGE_KEY);
   renderTasks();
   renderSchedule([]);
-  renderPdfSchedulePreview();
+  
   showLoggedOutScreen('Ты вышел из аккаунта.');
 }
 
@@ -770,6 +761,130 @@ function renderFriendSelect(){
   select.disabled=!socialFriends.length;
   $('#sharedTaskForm').querySelector('button[type="submit"]').disabled=!socialFriends.length;
 }
+function resetFriendMessenger(message='Выбери друга слева, чтобы открыть переписку.') {
+  activeMessageFriendId=null;
+  friendMessageLoadToken++;
+  const name=$('#messengerFriendName');
+  const state=$('#messengerFriendState');
+  const status=$('#friendMessageStatus');
+  const messages=$('#friendMessages');
+  const input=$('#friendMessageInput');
+  const send=$('#sendFriendMessageButton');
+  if(name)name.textContent='Выбери друга';
+  if(state)state.textContent='Личные сообщения';
+  if(status)status.textContent='';
+  if(messages)messages.innerHTML='<div class="messenger-empty">'+message+'</div>';
+  if(input){input.value='';input.disabled=true;}
+  if(send)send.disabled=true;
+}
+async function renderMessengerContacts() {
+  const list=$('#messengerContacts');
+  if(!list)return;
+  list.innerHTML='';
+  if(activeMessageFriendId&&!socialFriends.some(friend=>friend.id===activeMessageFriendId)){
+    resetFriendMessenger('Этот пользователь больше не входит в список друзей.');
+  }
+  if(!socialFriends.length){
+    list.innerHTML='<p class="community-empty">Здесь появятся подтверждённые друзья.</p>';
+    return;
+  }
+  for(const friend of socialFriends){
+    await appendPersonRow(list,friend,'Открыть личную переписку',[
+      {label:activeMessageFriendId===friend.id?'Открыто':'Открыть',dataset:'messengerOpen',id:friend.id}
+    ]);
+    const row=list.lastElementChild;
+    if(row){
+      row.classList.add('messenger-contact-row');
+      if(activeMessageFriendId===friend.id)row.classList.add('is-current');
+    }
+  }
+}
+function renderFriendMessages(rows) {
+  const list=$('#friendMessages');
+  if(!list)return;
+  list.innerHTML='';
+  if(!rows.length){
+    list.innerHTML='<div class="messenger-empty">Пока нет сообщений. Напиши первым.</div>';
+    return;
+  }
+  rows.forEach(message=>{
+    const own=message.sender_id===currentUser?.id;
+    const bubble=document.createElement('article');
+    bubble.className='friend-message-bubble '+(own?'is-own':'is-other');
+    const body=document.createElement('p');
+    body.textContent=message.body||'';
+    const time=document.createElement('time');
+    const date=new Date(message.created_at);
+    time.dateTime=Number.isNaN(date.getTime())?'':date.toISOString();
+    time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    bubble.append(body,time);
+    list.appendChild(bubble);
+  });
+  list.scrollTop=list.scrollHeight;
+}
+async function refreshActiveFriendMessages() {
+  if(!currentUser||!supabaseClient||!cloudReady||!activeMessageFriendId)return;
+  const friend=socialFriends.find(item=>item.id===activeMessageFriendId);
+  if(!friend)return resetFriendMessenger('Этот пользователь больше не входит в список друзей.');
+  const token=++friendMessageLoadToken;
+  $('#friendMessageStatus').textContent='Загружаю…';
+  try{
+    const me=currentUser.id, other=friend.id;
+    const filter='and(sender_id.eq.'+me+',recipient_id.eq.'+other+'),and(sender_id.eq.'+other+',recipient_id.eq.'+me+')';
+    const {data,error}=await supabaseClient.from('friend_messages')
+      .select('id,sender_id,recipient_id,body,created_at')
+      .or(filter)
+      .order('created_at',{ascending:false})
+      .limit(150);
+    if(error)throw error;
+    if(token!==friendMessageLoadToken||activeMessageFriendId!==other)return;
+    renderFriendMessages((data||[]).reverse());
+    $('#friendMessageStatus').textContent='';
+  }catch(error){
+    if(token!==friendMessageLoadToken)return;
+    console.error('StudyFlow friend messages failed:',error);
+    $('#friendMessageStatus').textContent='Не удалось загрузить сообщения';
+  }
+}
+async function openFriendConversation(friendId) {
+  const friend=socialFriends.find(item=>item.id===friendId);
+  if(!friend||!currentUser||!cloudReady)return;
+  activeMessageFriendId=friend.id;
+  $('#messengerFriendName').textContent=friend.display_name||'Друг';
+  $('#messengerFriendState').textContent='Личная переписка · только для вас двоих';
+  $('#friendMessageInput').disabled=false;
+  $('#sendFriendMessageButton').disabled=false;
+  await renderMessengerContacts();
+  await refreshActiveFriendMessages();
+  $('#friendMessageInput').focus();
+}
+async function sendFriendMessage(event) {
+  event.preventDefault();
+  if(!currentUser||!cloudReady||!activeMessageFriendId)return;
+  const body=$('#friendMessageInput').value.trim().slice(0,1000);
+  if(!body)return;
+  const recipient=socialFriends.find(friend=>friend.id===activeMessageFriendId);
+  if(!recipient)return resetFriendMessenger('Этот пользователь больше не входит в список друзей.');
+  const button=$('#sendFriendMessageButton');
+  button.disabled=true;
+  $('#friendMessageStatus').textContent='Отправляю…';
+  try{
+    const {error}=await supabaseClient.from('friend_messages').insert({
+      sender_id:currentUser.id,
+      recipient_id:recipient.id,
+      body
+    });
+    if(error)throw error;
+    $('#friendMessageInput').value='';
+    $('#friendMessageStatus').textContent='';
+    await refreshActiveFriendMessages();
+  }catch(error){
+    console.error('StudyFlow friend message send failed:',error);
+    $('#friendMessageStatus').textContent='Не удалось отправить. Проверь подключение.';
+  }finally{
+    if(activeMessageFriendId===recipient.id)button.disabled=false;
+  }
+}
 function subscribeSocialRealtime(){
   if(!currentUser||!supabaseClient||!cloudReady)return;
   if(socialRealtimeChannel){
@@ -779,6 +894,14 @@ function subscribeSocialRealtime(){
   socialRealtimeChannel=supabaseClient.channel('studyflow-social-'+currentUser.id)
     .on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>{void refreshSocialData();})
     .on('postgres_changes',{event:'*',schema:'public',table:'shared_tasks'},()=>{void refreshSocialData();})
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'friend_messages'},payload=>{
+      const row=payload.new||{};
+      if(activeMessageFriendId&&currentUser&&
+        ((row.sender_id===currentUser.id&&row.recipient_id===activeMessageFriendId)||
+         (row.sender_id===activeMessageFriendId&&row.recipient_id===currentUser.id))){
+        void refreshActiveFriendMessages();
+      }
+    })
     .subscribe((status,error)=>{
       if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){
         console.warn('StudyFlow social live updates unavailable:',error?.message||status);
@@ -811,6 +934,7 @@ async function refreshSocialData(){
       .filter(row=>row.status==='accepted')
       .map(row=>byId.get(row.requester_id===currentUser.id?row.addressee_id:row.requester_id))
       .filter(Boolean);
+    await renderMessengerContacts();
     $('#myFriendCode').textContent=currentProfile?.friend_code||'Код недоступен';
 
     const requests=$('#friendRequests');requests.innerHTML='';
@@ -832,9 +956,10 @@ async function refreshSocialData(){
       for(const profile of socialFriends){
         const rel=socialRelationships.find(row=>row.status==='accepted'&&
           (row.requester_id===profile.id||row.addressee_id===profile.id));
-        await appendPersonRow(friendList,profile,'Вы можете создавать общие задачи',rel?[
-          {label:'Удалить',dataset:'friendRemove',id:rel.id}
-        ]:[]);
+        await appendPersonRow(friendList,profile,'Общие задачи и переписка',[
+          {label:'Написать',dataset:'friendMessageOpen',id:profile.id},
+          ...(rel?[{label:'Удалить',dataset:'friendRemove',id:rel.id}]:[])
+        ]);
       }
     }
     renderFriendSelect();
@@ -907,9 +1032,16 @@ function bindSocialControls(){
     }
   });
   $('#friendsList').addEventListener('click',event=>{
-    const button=event.target.closest('button[data-friend-remove]');
-    if(button)void handleFriendAction(button.dataset.friendRemove,'friendRemove');
+    const writeButton=event.target.closest('button[data-friend-message-open]');
+    if(writeButton){void openFriendConversation(writeButton.dataset.friendMessageOpen);return;}
+    const removeButton=event.target.closest('button[data-friend-remove]');
+    if(removeButton)void handleFriendAction(removeButton.dataset.friendRemove,'friendRemove');
   });
+  $('#messengerContacts').addEventListener('click',event=>{
+    const button=event.target.closest('button[data-messenger-open]');
+    if(button)void openFriendConversation(button.dataset.messengerOpen);
+  });
+  $('#friendMessageForm').addEventListener('submit',sendFriendMessage);
   $('#sharedTaskForm').addEventListener('submit',async event=>{
     event.preventDefault();if(!currentUser||!socialFriends.length)return;
     const partner=$('#sharedTaskPartner').value,title=$('#sharedTaskTitle').value.trim();
@@ -1323,10 +1455,10 @@ $('#importTasksFile').addEventListener('change', async event => {
     }
     if (parsed.pdfScheduleData && typeof parsed.pdfScheduleData.text === 'string') {
       pdfScheduleData = { name: String(parsed.pdfScheduleData.name || 'Расписание.pdf'), pages: Number(parsed.pdfScheduleData.pages || 0), eventsCount: Number(parsed.pdfScheduleData.eventsCount || 0), days: Array.isArray(parsed.pdfScheduleData.days) ? parsed.pdfScheduleData.days.slice(0,60) : [], uploadedAt: parsed.pdfScheduleData.uploadedAt || new Date().toISOString(), text: parsed.pdfScheduleData.text.slice(0,14000) };
-      savePdfSchedule(); renderPdfSchedulePreview();
+      savePdfSchedule(); 
       $('#scheduleStatus').textContent = 'Восстановлено PDF-расписание';
     } else if (Array.isArray(parsed.scheduleEvents)) {
-      pdfScheduleData = null; savePdfSchedule(); renderPdfSchedulePreview();
+      pdfScheduleData = null; savePdfSchedule(); 
     }
     if (Array.isArray(parsed.scheduleEvents)) renderSchedule(scheduleEvents, pdfScheduleData?.days || []);
     showToast(`Импортировано задач: ${valid.length}`);
@@ -1444,7 +1576,7 @@ $('#schedulePdfFile').addEventListener('change', async event => {
     });
     scheduleEvents=result.events;saveSchedule();
     pdfScheduleData={name:file.name,pages:result.pages,eventsCount:result.events.length,days:result.days,uploadedAt:new Date().toISOString(),text:result.text};
-    savePdfSchedule();renderSchedule(scheduleEvents,result.days);renderPdfSchedulePreview();
+    savePdfSchedule();renderSchedule(scheduleEvents,result.days);
     $('#scheduleStatus').textContent='PDF-импорт '+PDF_IMPORT_BUILD+': загружено занятий: '+result.events.length+' · '+result.pages+' стр.';
     showToast('Распознано занятий: '+result.events.length);
   } catch (error) {
@@ -1455,13 +1587,6 @@ $('#schedulePdfFile').addEventListener('change', async event => {
     if (label) { label.textContent = previousLabel; label.classList.remove('is-loading'); }
     event.target.value = '';
   }
-});
-$('#clearPdfSchedule').addEventListener('click', () => {
-  pdfScheduleData = null;
-  savePdfSchedule();
-  renderPdfSchedulePreview();
-  $('#scheduleStatus').textContent = 'Текст PDF удалён';
-  showToast('Расписание из PDF удалено');
 });
 $('#scheduleFile').addEventListener('change', async event => {
   const file = event.target.files?.[0]; if (!file) return;
@@ -1477,7 +1602,7 @@ $('#scheduleFile').addEventListener('change', async event => {
 });
 $('#clearSchedule').addEventListener('click', () => {
   scheduleEvents=[];saveSchedule();renderSchedule(scheduleEvents,[]);
-  if(pdfScheduleData){pdfScheduleData.days=[];pdfScheduleData.eventsCount=0;savePdfSchedule();renderPdfSchedulePreview();}
+  if(pdfScheduleData){pdfScheduleData.days=[];pdfScheduleData.eventsCount=0;savePdfSchedule();}
   $('#scheduleStatus').textContent='Расписание очищено'; showToast('Расписание очищено');
 });
 $('#demoSchedule').addEventListener('click', () => {
@@ -1695,7 +1820,7 @@ window.addEventListener('popstate',()=>{
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
 bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();applyPreferencesUI();
-updateDate();renderTasks();renderSchedule(scheduleEvents);renderPdfSchedulePreview();updateTimer();
+updateDate();renderTasks();renderSchedule(scheduleEvents);updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
 const initialRequestedTab=window.location.hash.slice(1);
 activateStudyFlowTab(STUDYFLOW_TABS.has(initialRequestedTab)?initialRequestedTab:'overview',{updateHistory:false});
