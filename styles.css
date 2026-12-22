@@ -1176,3 +1176,29 @@ html[data-theme="dark"] .overview-shortcut small{color:#b4bad0}
 @media(max-width:1050px){.overview-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.overview-shortcuts{grid-template-columns:1fr 1fr;gap:8px}.overview-shortcut{min-height:76px;padding:10px}.shortcut-icon{width:33px;height:33px}.welcome-row{padding:21px 14px;margin-top:12px}.welcome-row::after{right:12px;bottom:7px;font-size:18px;letter-spacing:6px}.background-settings{align-items:flex-start;flex-direction:column}.background-settings-actions{width:100%}.rules-panel{padding:15px 13px}.rule-item{gap:10px}}
 @media(max-width:390px){.overview-shortcuts{grid-template-columns:1fr}.overview-shortcut{min-height:66px}}
+
+
+/* Contrast for the new tabs, rules and background controls in dark mode */
+html[data-theme="dark"] .welcome-row{
+  background:linear-gradient(112deg,#2a3044 0%,#30364d 76%,#353b59 100%);
+  border-color:var(--mesh-border)
+}
+html[data-theme="dark"] .welcome-row h1{color:var(--text)}
+html[data-theme="dark"] .welcome-copy,html[data-theme="dark"] .eyebrow{color:#bac0d4}
+html[data-theme="dark"] .welcome-row::before{background:rgba(165,170,255,.09)}
+html[data-theme="dark"] .welcome-row::after{color:rgba(180,184,255,.20)}
+html[data-theme="dark"] .background-settings{
+  background:#303649;border-color:var(--mesh-border)
+}
+html[data-theme="dark"] .background-settings-copy strong{color:var(--text)}
+html[data-theme="dark"] .background-settings-copy small{color:#b4bad0}
+html[data-theme="dark"] .background-settings-copy span{color:#c1c5ff}
+html[data-theme="dark"] .rules-panel{background:#2a2f40;border-color:var(--mesh-border)}
+html[data-theme="dark"] .rules-note{background:#303649;color:#b4bad0;border-color:var(--mesh-border)}
+html[data-theme="dark"] .rule-number{background:#3a4060;color:#c4c8ff}
+html[data-theme="dark"] .overview-shortcut{
+  background:#303649;border-color:var(--mesh-border);color:var(--text)
+}
+html[data-theme="dark"] .overview-shortcut:hover{background:#383f59}
+html[data-theme="dark"] .shortcut-icon{background:#3a4060;color:#c5c9ff}
+html[data-theme="dark"] .shortcut-arrow{color:#a7adca}
