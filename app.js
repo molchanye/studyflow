@@ -1,6 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 const STORAGE_KEY = 'studyflow.tasks.v1';
 const SCHEDULE_STORAGE_KEY = 'studyflow.schedule.v1';
+const SCHEDULE_PDF_STORAGE_KEY = 'studyflow.schedule.pdf.v1';
 const CHAT_STORAGE_KEY = 'studyflow.chat.v1';
 const AGENTS = {
   tutor: {
@@ -26,6 +27,8 @@ const AGENTS = {
 };
 let tasks = loadTasks();
 let scheduleEvents = loadSchedule();
+let pdfScheduleData = loadPdfSchedule();
+let pdfjsModulePromise = null;
 let taskFilter = 'all';
 let taskSearch = '';
 let editingTaskId = null;
@@ -54,6 +57,99 @@ function loadSchedule() {
 }
 function saveSchedule() {
   localStorage.setItem(SCHEDULE_STORAGE_KEY, JSON.stringify(scheduleEvents));
+}
+function loadPdfSchedule() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SCHEDULE_PDF_STORAGE_KEY) || 'null');
+    return saved && typeof saved.text === 'string' ? saved : null;
+  } catch { return null; }
+}
+function savePdfSchedule() {
+  if (!pdfScheduleData) {
+    localStorage.removeItem(SCHEDULE_PDF_STORAGE_KEY);
+    return;
+  }
+  try {
+    localStorage.setItem(SCHEDULE_PDF_STORAGE_KEY, JSON.stringify({
+      name: String(pdfScheduleData.name || 'Расписание.pdf').slice(0,120),
+      pages: Number(pdfScheduleData.pages || 0),
+      uploadedAt: pdfScheduleData.uploadedAt || new Date().toISOString(),
+      text: String(pdfScheduleData.text || '').slice(0,14000)
+    }));
+  } catch {
+    showToast('Не удалось сохранить текст PDF: файл слишком большой для хранилища браузера');
+  }
+}
+function renderPdfSchedulePreview() {
+  const panel = $('#pdfSchedulePreview');
+  if (!panel) return;
+  if (!pdfScheduleData?.text) {
+    panel.classList.add('hidden');
+    return;
+  }
+  panel.classList.remove('hidden');
+  $('#pdfScheduleName').textContent = pdfScheduleData.name || 'Расписание из PDF';
+  $('#pdfScheduleMeta').textContent = `${pdfScheduleData.pages || '?'} стр. · текст доступен ИИ-помощникам`;
+  $('#pdfScheduleText').textContent = pdfScheduleData.text.slice(0,4500);
+}
+async function loadPdfJs() {
+  if (!pdfjsModulePromise) {
+    pdfjsModulePromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs')
+      .then(pdfjs => {
+        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';
+        return pdfjs;
+      })
+      .catch(error => {
+        pdfjsModulePromise = null;
+        throw new Error(`Не удалось загрузить PDF.js: ${error.message || error}`);
+      });
+  }
+  return pdfjsModulePromise;
+}
+function pdfPageToLines(items) {
+  const rows = [];
+  for (const item of items) {
+    const value = typeof item.str === 'string' ? item.str.trim() : '';
+    if (!value) continue;
+    const x = Number(item.transform?.[4] || 0);
+    const y = Number(item.transform?.[5] || 0);
+    let row = rows.find(candidate => Math.abs(candidate.y - y) <= 2.8);
+    if (!row) {
+      row = { y, items: [] };
+      rows.push(row);
+    }
+    row.items.push({ x, value });
+  }
+  return rows
+    .sort((a,b) => b.y - a.y)
+    .map(row => row.items.sort((a,b) => a.x - b.x).map(item => item.value).join('  ').replace(/\s+/g,' ').trim())
+    .filter(Boolean);
+}
+async function extractTextFromPdf(file) {
+  const pdfjs = await loadPdfJs();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const loadingTask = pdfjs.getDocument({ data: bytes });
+  const pdf = await loadingTask.promise;
+  if (pdf.numPages > 30) {
+    await pdf.destroy();
+    throw new Error('В файле больше 30 страниц. Сохрани только страницы с расписанием и загрузи их отдельно.');
+  }
+  try {
+    const pageLines = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const lines = pdfPageToLines(content.items || []);
+      if (lines.length) pageLines.push(`Страница ${pageNumber}:\n${lines.join('\n')}`);
+    }
+    const text = pageLines.join('\n\n').trim();
+    if (text.replace(/\s/g,'').length < 25) {
+      throw new Error('В PDF не найден текст. Возможно, это скан или фотография. Сейчас поддерживаются PDF с выделяемым текстом, а не изображения страниц.');
+    }
+    return { text: text.slice(0,14000), pages: pdf.numPages };
+  } finally {
+    await pdf.destroy();
+  }
 }
 function loadChatHistory() {
   const empty = { tutor: [], planner: [], deadline: [], focus: [] };
@@ -266,6 +362,51 @@ function parseICS(text) {
   }
   return events.sort((a,b) => a.stamp.localeCompare(b.stamp));
 }
+$('#schedulePdfFile').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+    showToast('Выбери файл PDF');
+    event.target.value = '';
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    showToast('PDF больше 20 МБ. Уменьши файл или оставь только страницы с расписанием.');
+    event.target.value = '';
+    return;
+  }
+  const label = document.querySelector('label[for="schedulePdfFile"]');
+  const previousLabel = label?.textContent || '↑ Загрузить PDF';
+  if (label) { label.textContent = 'Читаю PDF…'; label.classList.add('is-loading'); }
+  $('#scheduleStatus').textContent = 'Извлечение текста из PDF…';
+  try {
+    const result = await extractTextFromPdf(file);
+    pdfScheduleData = {
+      name: file.name,
+      pages: result.pages,
+      uploadedAt: new Date().toISOString(),
+      text: result.text
+    };
+    savePdfSchedule();
+    renderPdfSchedulePreview();
+    $('#scheduleStatus').textContent = `PDF загружен · ${result.pages} стр.`;
+    showToast('Расписание извлечено. Теперь оно доступно ИИ-помощникам.');
+  } catch (error) {
+    console.error('PDF schedule import failed:', error);
+    $('#scheduleStatus').textContent = 'Не удалось прочитать PDF';
+    showToast(error.message || 'Не удалось прочитать PDF');
+  } finally {
+    if (label) { label.textContent = previousLabel; label.classList.remove('is-loading'); }
+    event.target.value = '';
+  }
+});
+$('#clearPdfSchedule').addEventListener('click', () => {
+  pdfScheduleData = null;
+  savePdfSchedule();
+  renderPdfSchedulePreview();
+  $('#scheduleStatus').textContent = 'Текст PDF удалён';
+  showToast('Расписание из PDF удалено');
+});
 $('#scheduleFile').addEventListener('change', async event => {
   const file = event.target.files?.[0]; if (!file) return;
   if (!file.name.toLowerCase().endsWith('.ics')) { showToast('Нужен файл календаря .ics'); return; }
@@ -432,13 +573,14 @@ function appendBubble(text, type) {
   const messages = $('#chatMessages'); messages.appendChild(bubble); messages.scrollTop = messages.scrollHeight;
 }
 async function askAgent(message, agentKey, onUpdate = () => {}) {
-  if (!localEngine) return demoReply(agentKey, message);
+  if (!localEngine) throw new Error('Локальная ИИ-модель ещё не загружена. Сначала нажми «Загрузить ИИ на этом устройстве».');
   const agent = AGENTS[agentKey];
   const tasksContext = tasks.filter(task => !task.done).slice(0,12).map(({title,subject,due,priority}) => ({title,subject,due,priority}));
   const scheduleContext = scheduleEvents.slice(0,10).map(({title,date,time}) => ({title,date,time}));
+  const pdfContext = pdfScheduleData?.text ? pdfScheduleData.text.slice(0,3200) : 'PDF-расписание не загружено.';
   const history = chatHistory[agentKey].slice(-8);
   const messages = [
-    { role: 'system', content: `${agent.prompt}\n\nОтвечай на русском языке, ясно и по делу. Не выдумывай факты. Учитывай учебные задачи и расписание ученика, если они относятся к вопросу. Если ученик просит составить план, используй конкретные сроки и оставляй время на отдых.\nАктивные учебные задачи: ${tasksContext.length ? JSON.stringify(tasksContext) : 'Нет активных задач.'}\nРасписание: ${scheduleContext.length ? JSON.stringify(scheduleContext) : 'Не загружено.'}` },
+    { role: 'system', content: `${agent.prompt}\n\nОтвечай на русском языке, ясно и по делу. Не выдумывай факты. Учитывай учебные задачи и расписание ученика, если они относятся к вопросу. Если ученик просит составить план, используй конкретные сроки и оставляй время на отдых.\nАктивные учебные задачи: ${tasksContext.length ? JSON.stringify(tasksContext) : 'Нет активных задач.'}\nСобытия календаря ICS: ${scheduleContext.length ? JSON.stringify(scheduleContext) : 'Не загружено.'}\nТекст школьного расписания из PDF (может содержать таблицу; не выдумывай неразборчивые строки): ${pdfContext}` },
     ...history,
     { role: 'user', content: message }
   ];
@@ -480,8 +622,12 @@ $('#chatForm').addEventListener('submit', async event => {
   input.value = '';
   const pending = document.createElement('div');
   pending.className = 'assistant-bubble';
-  pending.textContent = localEngine ? 'Модель печатает ответ…' : demoReply(agentKey, message);
   $('#chatMessages').appendChild(pending);
+  if (!localEngine) {
+    pending.textContent = 'Настоящий ИИ ещё не загружен. Сначала нажми «Загрузить ИИ на этом устройстве» и дождись статуса «ЛОКАЛЬНЫЙ ИИ ГОТОВ». После этого отправь вопрос ещё раз.';
+    return;
+  }
+  pending.textContent = 'Модель печатает ответ…';
   $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
   const sendButton = $('#chatForm').querySelector('button[type="submit"]');
   sendButton.disabled = true;
@@ -509,6 +655,6 @@ document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('cl
   document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
 }));
 $('#taskDate').min = localDate();
-updateDate(); renderTasks(); renderSchedule(scheduleEvents); updateTimer();
+updateDate(); renderTasks(); renderSchedule(scheduleEvents); renderPdfSchedulePreview(); updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
 checkWebGPU();
