@@ -137,9 +137,17 @@ revoke all on table public.shared_tasks from anon, authenticated;
 grant select, insert, update, delete on table public.shared_tasks to authenticated;
 
 drop policy if exists studyflow_shared_tasks_select_member on public.shared_tasks;
-create policy studyflow_shared_tasks_select_member
-on public.shared_tasks for select to authenticated
-using ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id);
+create policy studyflow_shared_tasks_select_member on public.shared_tasks
+for select to authenticated
+using (
+  ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id)
+  and exists (
+    select 1 from public.friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = shared_tasks.owner_id and f.addressee_id = shared_tasks.partner_id)
+        or (f.requester_id = shared_tasks.partner_id and f.addressee_id = shared_tasks.owner_id))
+  )
+);
 
 drop policy if exists studyflow_shared_tasks_insert_friend on public.shared_tasks;
 create policy studyflow_shared_tasks_insert_friend
@@ -155,10 +163,26 @@ with check (
 );
 
 drop policy if exists studyflow_shared_tasks_update_member on public.shared_tasks;
-create policy studyflow_shared_tasks_update_member
-on public.shared_tasks for update to authenticated
-using ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id)
-with check ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id);
+create policy studyflow_shared_tasks_update_member on public.shared_tasks
+for update to authenticated
+using (
+  ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id)
+  and exists (
+    select 1 from public.friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = shared_tasks.owner_id and f.addressee_id = shared_tasks.partner_id)
+        or (f.requester_id = shared_tasks.partner_id and f.addressee_id = shared_tasks.owner_id))
+  )
+)
+with check (
+  ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id)
+  and exists (
+    select 1 from public.friendships f
+    where f.status = 'accepted'
+      and ((f.requester_id = shared_tasks.owner_id and f.addressee_id = shared_tasks.partner_id)
+        or (f.requester_id = shared_tasks.partner_id and f.addressee_id = shared_tasks.owner_id))
+  )
+);
 
 drop policy if exists studyflow_shared_tasks_delete_owner on public.shared_tasks;
 create policy studyflow_shared_tasks_delete_owner
