@@ -171,3 +171,45 @@ body{font-size:15px}
 .load-ai-button:hover:not(:disabled){background:#34315e;border-color:#857cf0}
 .load-ai-button:disabled{opacity:.7;cursor:default}
 @media(max-width:620px){.chat-top{flex-wrap:wrap}.load-ai-button{order:3;margin-left:12px}.demo-mode{margin-left:auto}}
+
+
+/* ===== Функциональные панели StudyFlow ===== */
+.task-toolbar{display:grid;grid-template-columns:minmax(160px,1fr) auto;gap:10px;align-items:center;margin-top:14px;padding:11px;background:#141b2e;border:1px solid var(--line);border-radius:10px}
+.task-toolbar>input{min-width:0;width:100%;padding:10px 11px;background:#202842;border:1px solid #343d5d;border-radius:8px;color:var(--text);outline:none;font-size:11px}
+.task-toolbar>input:focus{border-color:var(--purple)}
+.task-toolbar>input::placeholder{color:#7d88a6}
+.task-filter-group{display:flex;flex-wrap:wrap;gap:5px}
+.task-filter,.task-transfer .text-button{border:1px solid transparent;background:#202740;color:#98a3c0;border-radius:7px;padding:7px 9px;font-size:9px;font-weight:700}
+.task-filter:hover,.task-filter.active{background:#39365f;color:#d4d0ff;border-color:#625c9d}
+.task-transfer{grid-column:1/-1;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:7px}
+.task-transfer .text-button,.import-tasks-label{padding:4px 0;background:transparent;color:#aaa2ff;cursor:pointer}
+.task-transfer .text-button:hover,.import-tasks-label:hover{color:#d0ccff}
+.edit-task{border:0;background:#2c3450;color:#aeb8d4;border-radius:6px;padding:4px 7px;font-size:12px}
+.edit-task:hover{background:#403d6e;color:#fff}
+#noTaskResults{min-height:110px}
+.task-item .task-right{flex-wrap:wrap}
+.quick-prompts{display:flex;flex-wrap:wrap;gap:6px;padding:7px 9px 9px;border-top:1px solid var(--line)}
+.quick-prompts button{border:1px solid #393d60;background:#202740;color:#b9b3ff;padding:6px 8px;border-radius:7px;font-size:8px;font-weight:700}
+.quick-prompts button:hover{background:#34335c;border-color:#7168b4}
+.load-ai-button{font-size:9px;padding:7px 9px}
+.load-ai-button:disabled{opacity:.65}
+.chat-disclaimer{font-size:9px;line-height:1.55;padding:2px 11px 11px;color:#8994b3}
+.chat-form button:disabled{opacity:.55;cursor:wait}
+#clearSchedule{white-space:nowrap}
+.timer-actions{flex-wrap:wrap}
+.timer-actions .button{min-width:0}
+@media(max-width:900px){
+  .task-toolbar{grid-template-columns:1fr}
+  .task-filter-group{grid-row:2}
+  .task-transfer{grid-column:1}
+}
+@media(max-width:620px){
+  .task-toolbar{padding:9px}
+  .task-filter-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .task-filter{padding:8px 6px}
+  .task-transfer{justify-content:flex-start}
+  .timer-actions .button{flex:1 1 calc(50% - 6px)}
+  .quick-prompts{gap:5px}
+  .quick-prompts button{font-size:8px}
+  .chat-disclaimer{font-size:8px}
+}
