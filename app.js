@@ -1576,3 +1576,9 @@ $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сесс�
 showAuthView('login');
 showLoggedOutScreen();
 initializeAuth();
+
+document.querySelectorAll('.mesh-top-link').forEach(link=>{
+  link.addEventListener('click',()=>{
+    document.querySelectorAll('.mesh-top-link').forEach(item=>item.classList.toggle('active',item===link));
+  });
+});
