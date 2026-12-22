@@ -59,6 +59,13 @@ let socialRefreshQueued = false;
 let socialRealtimeChannel = null;
 let activeMessageFriendId = null;
 let friendMessageLoadToken = 0;
+let notebookPages = [{text:'',drawing:''}];
+let notebookPageIndex = 0;
+let notebookMode = 'draw';
+let notebookTool = 'pen';
+let notebookDrawing = false;
+let notebookSaveTimer = null;
+let notebookImageLoadToken = 0;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -644,6 +651,7 @@ async function activateUser(user) {
       
       selectAgent(selectedAgent);
       void checkAIService();
+      void loadAndRenderNotebookForCurrentUser();
       void refreshSocialData();
       subscribeSocialRealtime();
     } catch (error) {
@@ -677,6 +685,7 @@ function deactivateUser() {
   focusCount=0;
   socialFriends=[];socialRelationships=[];
   resetFriendMessenger('Войди, чтобы отправлять сообщения друзьям.');
+  notebookImageLoadToken++;notebookPages=[{text:'',drawing:''}];notebookPageIndex=0;renderNotebookPage();
   void renderMessengerContacts();
   $('#myFriendCode').textContent='—';
   $('#friendRequests').innerHTML='<p class="community-empty">Войди, чтобы увидеть запросы.</p>';
@@ -1746,6 +1755,236 @@ async function askAgent(message, agentKey) {
   setAIStatus('СЕРВЕРНЫЙ ИИ ГОТОВ');
   return result.reply.trim();
 }
+const NOTEBOOK_MAX_PAGES=40;
+function notebookStorageKey(){
+  return 'studyflow-notebook:'+String(currentUser?.id||'guest');
+}
+function normalizeNotebookPages(value){
+  const pages=Array.isArray(value)?value:[];
+  const clean=pages.slice(0,NOTEBOOK_MAX_PAGES).map(page=>({
+    text:typeof page?.text==='string'?page.text.slice(0,20000):'',
+    drawing:typeof page?.drawing==='string'&&page.drawing.startsWith('data:image/')?page.drawing:''
+  }));
+  return clean.length?clean:[{text:'',drawing:''}];
+}
+async function loadNotebookPages(){
+  const loadToken=notebookImageLoadToken+1;
+  notebookImageLoadToken=loadToken;
+  try{
+    const saved=await storeCustomizationAsset(notebookStorageKey(),null,'readonly');
+    if(loadToken!==notebookImageLoadToken)return;
+    notebookPages=normalizeNotebookPages(saved);
+  }catch(error){
+    console.warn('StudyFlow notebook could not load:',error);
+    notebookPages=[{text:'',drawing:''}];
+    $('#notebookSaveState').textContent='Локальное хранилище недоступно';
+  }
+  notebookPageIndex=Math.min(notebookPageIndex,notebookPages.length-1);
+  renderNotebookPage();
+}
+function saveNotebookSoon(){
+  clearTimeout(notebookSaveTimer);
+  $('#notebookSaveState').textContent='Сохранение…';
+  notebookSaveTimer=setTimeout(async()=>{
+    try{
+      await storeCustomizationAsset(notebookStorageKey(),notebookPages);
+      $('#notebookSaveState').textContent='Сохранено в этом браузере';
+    }catch(error){
+      console.error('StudyFlow notebook save failed:',error);
+      $('#notebookSaveState').textContent='Не удалось сохранить';
+      showToast('Не удалось сохранить страницу тетради');
+    }
+  },320);
+}
+function captureNotebookDrawing(){
+  const canvas=$('#notebookCanvas');
+  if(!canvas||!notebookPages[notebookPageIndex])return;
+  try{notebookPages[notebookPageIndex].drawing=canvas.toDataURL('image/png');}catch(error){console.warn('Notebook drawing capture failed:',error);}
+}
+function saveNotebookCurrent(){
+  if(!notebookPages[notebookPageIndex])return;
+  if(notebookMode==='draw')captureNotebookDrawing();
+  else notebookPages[notebookPageIndex].text=$('#notebookText').value;
+  saveNotebookSoon();
+}
+function resizeNotebookCanvas(){
+  const canvas=$('#notebookCanvas');
+  if(!canvas||$('#notebook').classList.contains('hidden'))return;
+  const drawing=notebookPages[notebookPageIndex]?.drawing||'';
+  const width=Math.max(320,Math.round(canvas.clientWidth||880));
+  const height=Math.max(360,Math.round(canvas.clientHeight||560));
+  const ratio=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(width*ratio);
+  canvas.height=Math.round(height*ratio);
+  const ctx=canvas.getContext('2d');
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+  if(drawing){
+    const token=++notebookImageLoadToken;
+    const image=new Image();
+    image.onload=()=>{
+      if(token!==notebookImageLoadToken||$('#notebook').classList.contains('hidden'))return;
+      ctx.drawImage(image,0,0,width,height);
+    };
+    image.src=drawing;
+  }
+}
+function setNotebookMode(mode){
+  notebookMode=mode==='text'?'text':'draw';
+  $('#notebookCanvas').classList.toggle('hidden',notebookMode!=='draw');
+  $('#notebookText').classList.toggle('hidden',notebookMode!=='text');
+  $('#notebookDrawTools').classList.toggle('hidden',notebookMode!=='draw');
+  document.querySelectorAll('[data-notebook-mode]').forEach(button=>button.classList.toggle('active',button.dataset.notebookMode===notebookMode));
+  if(notebookMode==='draw')resizeNotebookCanvas();
+  else $('#notebookText').focus();
+}
+function setNotebookTool(tool){
+  notebookTool=tool==='eraser'?'eraser':'pen';
+  document.querySelectorAll('[data-notebook-tool]').forEach(button=>button.classList.toggle('active',button.dataset.notebookTool===notebookTool));
+  $('#notebookCanvas').style.cursor=notebookTool==='eraser'?'cell':'crosshair';
+}
+function renderNotebookPage(){
+  const page=notebookPages[notebookPageIndex]||{text:'',drawing:''};
+  $('#notebookText').value=page.text;
+  $('#notebookPageLabel').textContent='Страница '+(notebookPageIndex+1)+' из '+notebookPages.length;
+  $('#notebookPrev').disabled=notebookPageIndex<=0;
+  $('#notebookNext').disabled=notebookPageIndex>=notebookPages.length-1;
+  $('#notebookDeletePage').disabled=notebookPages.length<=1;
+  $('#notebookSaveState').textContent='Локальное сохранение';
+  setNotebookMode(notebookMode);
+}
+function changeNotebookPage(delta){
+  if(notebookMode==='text')saveNotebookCurrent();else captureNotebookDrawing();
+  const next=notebookPageIndex+delta;
+  if(next<0||next>=notebookPages.length)return;
+  notebookPageIndex=next;renderNotebookPage();
+}
+function notebookPoint(event){
+  const rect=$('#notebookCanvas').getBoundingClientRect();
+  return {x:event.clientX-rect.left,y:event.clientY-rect.top};
+}
+function startNotebookDrawing(event){
+  if(notebookMode!=='draw'||event.button!==0)return;
+  const canvas=$('#notebookCanvas'),ctx=canvas.getContext('2d'),point=notebookPoint(event);
+  notebookDrawing=true;canvas.setPointerCapture(event.pointerId);
+  ctx.beginPath();ctx.moveTo(point.x,point.y);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.lineWidth=notebookTool==='eraser'?Math.max(14,Number($('#notebookPenSize').value)*4):Number($('#notebookPenSize').value);
+  ctx.strokeStyle=notebookTool==='eraser'?'#ffffff':$('#notebookPenColor').value;
+  ctx.globalCompositeOperation=notebookTool==='eraser'?'destination-out':'source-over';
+  ctx.lineTo(point.x+.1,point.y+.1);ctx.stroke();
+}
+function continueNotebookDrawing(event){
+  if(!notebookDrawing)return;
+  const ctx=$('#notebookCanvas').getContext('2d'),point=notebookPoint(event);
+  ctx.lineTo(point.x,point.y);ctx.stroke();
+}
+function stopNotebookDrawing(){
+  if(!notebookDrawing)return;
+  notebookDrawing=false;
+  const ctx=$('#notebookCanvas').getContext('2d');
+  ctx.globalCompositeOperation='source-over';
+  saveNotebookCurrent();
+}
+function bindNotebook(){
+  const canvas=$('#notebookCanvas');
+  canvas.addEventListener('pointerdown',startNotebookDrawing);
+  canvas.addEventListener('pointermove',continueNotebookDrawing);
+  canvas.addEventListener('pointerup',stopNotebookDrawing);
+  canvas.addEventListener('pointercancel',stopNotebookDrawing);
+  $('#notebookText').addEventListener('input',()=>{
+    if(!notebookPages[notebookPageIndex])return;
+    notebookPages[notebookPageIndex].text=$('#notebookText').value;
+    saveNotebookSoon();
+  });
+  document.querySelectorAll('[data-notebook-mode]').forEach(button=>button.addEventListener('click',()=>{
+    if(notebookMode==='text')saveNotebookCurrent();else captureNotebookDrawing();
+    setNotebookMode(button.dataset.notebookMode);
+  }));
+  document.querySelectorAll('[data-notebook-tool]').forEach(button=>button.addEventListener('click',()=>setNotebookTool(button.dataset.notebookTool)));
+  $('#notebookPenColor').addEventListener('change',saveNotebookCurrent);
+  $('#notebookPrev').addEventListener('click',()=>changeNotebookPage(-1));
+  $('#notebookNext').addEventListener('click',()=>changeNotebookPage(1));
+  $('#notebookAddPage').addEventListener('click',()=>{
+    if(notebookMode==='text')saveNotebookCurrent();else captureNotebookDrawing();
+    if(notebookPages.length>=NOTEBOOK_MAX_PAGES)return showToast('Достигнут лимит в '+NOTEBOOK_MAX_PAGES+' страниц');
+    notebookPages.push({text:'',drawing:''});notebookPageIndex=notebookPages.length-1;renderNotebookPage();saveNotebookSoon();
+  });
+  $('#notebookDeletePage').addEventListener('click',()=>{
+    if(notebookPages.length<=1)return;
+    if(!window.confirm('Удалить эту страницу тетради?'))return;
+    notebookPages.splice(notebookPageIndex,1);notebookPageIndex=Math.min(notebookPageIndex,notebookPages.length-1);renderNotebookPage();saveNotebookSoon();
+  });
+  $('#notebookClearDrawing').addEventListener('click',()=>{
+    if(!window.confirm('Очистить рисунок на этой странице?'))return;
+    const canvas=$('#notebookCanvas'),ctx=canvas.getContext('2d'),ratio=Math.min(window.devicePixelRatio||1,2);
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();ctx.setTransform(ratio,0,0,ratio,0,0);
+    saveNotebookCurrent();
+  });
+  $('#notebookCalculatorToggle').addEventListener('click',()=>{
+    const panel=$('#notebookCalculator');panel.classList.toggle('hidden');
+    if(!panel.classList.contains('hidden'))$('#notebookCalculatorDisplay').focus();
+  });
+  $('#notebookCalculatorClose').addEventListener('click',()=>$('#notebookCalculator').classList.add('hidden'));
+  $('#notebookCalculator').addEventListener('click',event=>{
+    const button=event.target.closest('[data-calc-key]');if(!button)return;
+    const display=$('#notebookCalculatorDisplay'),key=button.dataset.calcKey;
+    if(key==='clear'){display.value='';$('#notebookCalculatorStatus').textContent='';return;}
+    if(key==='back'){display.value=display.value.slice(0,-1);return;}
+    if(key==='='){
+      try{display.value=String(evaluateNotebookExpression(display.value));$('#notebookCalculatorStatus').textContent='Готово';}
+      catch(error){$('#notebookCalculatorStatus').textContent=error.message||'Проверь выражение';}
+      return;
+    }
+    display.value+=key;$('#notebookCalculatorStatus').textContent='';
+  });
+  $('#notebookCalculatorDisplay').addEventListener('keydown',event=>{
+    if(event.key==='Enter'){event.preventDefault();try{event.target.value=String(evaluateNotebookExpression(event.target.value));$('#notebookCalculatorStatus').textContent='Готово';}catch(error){$('#notebookCalculatorStatus').textContent=error.message;}}
+    if(event.key==='Escape')$('#notebookCalculator').classList.add('hidden');
+  });
+  window.addEventListener('resize',()=>{
+    if($('#notebook')&&!$('#notebook').classList.contains('hidden')){captureNotebookDrawing();resizeNotebookCanvas();}
+  });
+  setNotebookTool('pen');
+  renderNotebookPage();
+}
+function evaluateNotebookExpression(source){
+  const input=String(source||'').replace(/,/g,'.').replace(/\s+/g,'');
+  if(!input||input.length>120)throw new Error('Введи выражение');
+  const tokens=input.match(/(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/]/g)||[];
+  if(tokens.join('')!==input)throw new Error('Проверь выражение');
+  let index=0;
+  function factor(){
+    const token=tokens[index++];
+    if(token==='+')return factor();
+    if(token==='-')return -factor();
+    if(token==='('){const value=expression();if(tokens[index++]!==')')throw new Error('Не хватает закрывающей скобки');return value;}
+    const value=Number(token);if(!Number.isFinite(value)||token===undefined)throw new Error('Проверь число');return value;
+  }
+  function term(){
+    let value=factor();
+    while(tokens[index]==='*'||tokens[index]==='/'){
+      const op=tokens[index++],right=factor();
+      if(op==='/'&&right===0)throw new Error('Делить на ноль нельзя');
+      value=op==='*'?value*right:value/right;
+    }
+    return value;
+  }
+  function expression(){
+    let value=term();
+    while(tokens[index]==='+'||tokens[index]==='-'){
+      const op=tokens[index++],right=term();
+      value=op==='+'?value+right:value-right;
+    }
+    return value;
+  }
+  const result=expression();
+  if(index!==tokens.length||!Number.isFinite(result))throw new Error('Проверь выражение');
+  return Number(result.toPrecision(10));
+}
+async function loadAndRenderNotebookForCurrentUser(){
+  await loadNotebookPages();
+}
 $('#chatForm').addEventListener('submit', async event => {
   event.preventDefault();
   const input = $('#agentMessage');
@@ -1757,7 +1996,7 @@ $('#chatForm').addEventListener('submit', async event => {
   input.value = '';
   const pending = document.createElement('div');
   pending.className = 'assistant-bubble';
-  pending.textContent = 'Отправляю запрос на сервер StudyFlow AI…';
+  pending.textContent = 'Думаю...';
   $('#chatMessages').appendChild(pending);
   $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
 
@@ -1779,15 +2018,49 @@ $('#chatForm').addEventListener('submit', async event => {
     $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
   }
 });
-document.querySelectorAll('[data-prompt]').forEach(button => {
-  button.addEventListener('click', () => {
-    $('#agentMessage').value = button.dataset.prompt || '';
-    $('#chatForm').requestSubmit();
+function renderEmbeddedAgentHistory(agentKey,threadId){
+  const thread=$('#'+threadId);if(!thread)return;
+  thread.innerHTML='';
+  const history=chatHistory[agentKey]||[];
+  if(!history.length){const empty=document.createElement('p');empty.className='agent-helper-empty';empty.textContent='Напиши вопрос, и помощник ответит с учётом твоих данных.';thread.appendChild(empty);return;}
+  history.slice(-8).forEach(message=>{
+    const bubble=document.createElement('div');
+    bubble.className='agent-helper-bubble '+(message.role==='user'?'is-user':'is-assistant');
+    bubble.textContent=message.content;
+    thread.appendChild(bubble);
+    if(message.role!=='user')void renderMathInBubble(bubble);
+  });
+  thread.scrollTop=thread.scrollHeight;
+}
+document.querySelectorAll('[data-embedded-agent-form]').forEach(form=>{
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const agentKey=form.dataset.embeddedAgentForm;
+    const input=form.querySelector('input');
+    const button=form.querySelector('button[type="submit"]');
+    const threadId=agentKey+'HelperThread';
+    const message=input.value.trim();
+    if(!message)return;
+    input.disabled=true;button.disabled=true;
+    const thread=$('#'+threadId);
+    const pending=document.createElement('div');
+    pending.className='agent-helper-bubble is-assistant';
+    pending.textContent='Думаю...';
+    thread.appendChild(pending);thread.scrollTop=thread.scrollHeight;
+    try{
+      await askAgent(message,agentKey);
+      renderEmbeddedAgentHistory(agentKey,threadId);
+    }catch(error){
+      pending.textContent=error.message||'Не удалось получить ответ от помощника.';
+    }finally{
+      input.disabled=false;button.disabled=false;input.value='';input.focus();
+      thread.scrollTop=thread.scrollHeight;
+    }
   });
 });
 
 
-const STUDYFLOW_TABS=new Set(['overview','tasks','schedule','focus','assistants','community','settings','rules']);
+const STUDYFLOW_TABS=new Set(['overview','tasks','schedule','focus','assistants','notebook','community','settings','rules']);
 function activateStudyFlowTab(tab,{updateHistory=true}={}){
   if(!STUDYFLOW_TABS.has(tab))tab='overview';
   document.querySelectorAll('[data-tab-view]').forEach(view=>{
@@ -1819,7 +2092,7 @@ window.addEventListener('popstate',()=>{
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();applyPreferencesUI();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();applyPreferencesUI();
 updateDate();renderTasks();renderSchedule(scheduleEvents);updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
 const initialRequestedTab=window.location.hash.slice(1);
