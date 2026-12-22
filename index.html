@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-  <link rel="stylesheet" href="./styles.css?v=20261222-06">
+  <link rel="stylesheet" href="./styles.css?v=20261222-07">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261222-06" defer></script>
+  <script src="./app.js?v=20261222-07" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -70,20 +70,21 @@
 
   <div class="app-shell hidden" id="appShell">
     <aside class="sidebar" id="sidebar" aria-label="Основная навигация">
-      <a class="brand" href="#overview" aria-label="StudyFlow — главная">
+      <a class="brand" href="#overview" data-tab="overview" aria-label="StudyFlow — главная">
         <span class="brand-mark">S</span>
         <span class="brand-name">Study<span>Flow</span></span>
       </a>
 
       <div class="side-caption">РАЗДЕЛЫ КАБИНЕТА</div>
       <nav class="main-nav">
-        <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span>Обзор</a>
-        <a class="nav-link" href="#tasks"><span class="nav-icon">✓</span>Мои задачи</a>
-        <a class="nav-link" href="#schedule"><span class="nav-icon">▦</span>Расписание</a>
-        <a class="nav-link" href="#focus"><span class="nav-icon">◷</span>Фокус-сессия</a>
-        <a class="nav-link" href="#assistants"><span class="nav-icon">✧</span>ИИ-помощники</a>
-        <a class="nav-link" href="#community"><span class="nav-icon">♧</span>Друзья и общие дела</a>
-        <a class="nav-link" href="#settings"><span class="nav-icon">⚙</span>Настройки</a>
+        <a class="nav-link active" href="#overview" data-tab="overview"><span class="nav-icon">⌂</span>Обзор</a>
+        <a class="nav-link" href="#tasks" data-tab="tasks"><span class="nav-icon">✓</span>Мои задачи</a>
+        <a class="nav-link" href="#schedule" data-tab="schedule"><span class="nav-icon">▦</span>Расписание</a>
+        <a class="nav-link" href="#focus" data-tab="focus"><span class="nav-icon">◷</span>Фокус-сессия</a>
+        <a class="nav-link" href="#assistants" data-tab="assistants"><span class="nav-icon">✧</span>ИИ-помощники</a>
+        <a class="nav-link" href="#community" data-tab="community"><span class="nav-icon">♧</span>Друзья и общие дела</a>
+        <a class="nav-link" href="#settings" data-tab="settings"><span class="nav-icon">⚙</span>Настройки</a>
+        <a class="nav-link" href="#rules" data-tab="rules"><span class="nav-icon">§</span>Правила пользования</a>
       </nav>
 
       <div class="sidebar-bottom">
@@ -100,16 +101,19 @@
       </div>
     </aside>
 
-    <main class="main-content" id="overview">
+    <main class="main-content" id="appMain">
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Открыть меню">☰</button>
         <div class="breadcrumb">УЧЕБНЫЙ КАБИНЕТ <span>/</span> ОБЗОР</div>
         <nav class="mesh-top-nav" aria-label="Разделы учебного кабинета">
-          <a class="mesh-top-link active" href="#overview">Дневник</a>
-          <a class="mesh-top-link" href="#schedule">Расписание</a>
-          <a class="mesh-top-link" href="#tasks">Задания</a>
-          <a class="mesh-top-link" href="#assistants">Учёба</a>
-          <a class="mesh-top-link" href="#community">Общение</a>
+          <a class="mesh-top-link active" href="#overview" data-tab="overview">Дневник</a>
+          <a class="mesh-top-link" href="#schedule" data-tab="schedule">Расписание</a>
+          <a class="mesh-top-link" href="#tasks" data-tab="tasks">Задания</a>
+          <a class="mesh-top-link" href="#focus" data-tab="focus">Фокус</a>
+          <a class="mesh-top-link" href="#assistants" data-tab="assistants">Учёба</a>
+          <a class="mesh-top-link" href="#community" data-tab="community">Общение</a>
+          <a class="mesh-top-link" href="#settings" data-tab="settings">Настройки</a>
+          <a class="mesh-top-link" href="#rules" data-tab="rules">Правила</a>
         </nav>
         <div class="topbar-right">
           <div class="today-label" id="todayLabel"></div>
@@ -117,6 +121,7 @@
         </div>
       </header>
 
+      <section class="tab-view" id="overview" data-tab-view="overview">
       <section class="welcome-row">
         <div>
           <div class="eyebrow"><span class="eyebrow-dot"></span> МОЙ УЧЕБНЫЙ КАБИНЕТ</div>
@@ -151,9 +156,16 @@
           <div class="stat-line"><span class="orange-line" id="urgentLine"></span></div>
         </article>
       </section>
+      <div class="overview-shortcuts" aria-label="Быстрый переход к разделам">
+        <button type="button" class="overview-shortcut" data-open-tab="tasks"><span class="shortcut-icon">✓</span><span><strong>Мои задания</strong><small>Список и дедлайны</small></span><span class="shortcut-arrow">›</span></button>
+        <button type="button" class="overview-shortcut" data-open-tab="schedule"><span class="shortcut-icon">▦</span><span><strong>Расписание</strong><small>Занятия и календарь</small></span><span class="shortcut-arrow">›</span></button>
+        <button type="button" class="overview-shortcut" data-open-tab="assistants"><span class="shortcut-icon">✧</span><span><strong>ИИ-помощники</strong><small>Подсказки по учёбе</small></span><span class="shortcut-arrow">›</span></button>
+        <button type="button" class="overview-shortcut" data-open-tab="community"><span class="shortcut-icon">♧</span><span><strong>Общие дела</strong><small>Учись вместе с друзьями</small></span><span class="shortcut-arrow">›</span></button>
+      </div>
+      </section>
 
       <div class="content-grid">
-        <section class="panel" id="tasks">
+        <section class="panel" id="tasks" data-tab-view="tasks">
           <div class="panel-heading">
             <div><div class="section-kicker">ТВОЙ СПИСОК</div><h2>Учебные задачи</h2></div>
             <button class="text-button" id="showAddTask" type="button">＋ Добавить задачу</button>
@@ -216,7 +228,7 @@
           </div>
         </section>
 
-        <section class="panel focus-panel" id="focus">
+        <section class="panel focus-panel" id="focus" data-tab-view="focus">
           <div class="panel-heading">
             <div><div class="section-kicker">ВРЕМЯ ДЛЯ СЕБЯ</div><h2>Фокус-сессия</h2></div>
             <span class="focus-badge">POMODORO</span>
@@ -238,7 +250,7 @@
       </div>
 
       <div class="content-grid lower-grid">
-        <section class="panel" id="schedule">
+        <section class="panel" id="schedule" data-tab-view="schedule">
           <div class="panel-heading schedule-heading">
             <div><div class="section-kicker">ТВОИ ЗАНЯТИЯ</div><h2>Расписание</h2></div>
             <div class="schedule-upload-actions">
@@ -266,7 +278,7 @@
           </div>
         </section>
 
-        <section class="panel" id="assistants">
+        <section class="panel" id="assistants" data-tab-view="assistants">
           <div class="panel-heading">
             <div><div class="section-kicker">ТВОЯ КОМАНДА</div><h2>ИИ-помощники</h2></div>
             <span class="focus-badge">4 АГЕНТА</span>
@@ -310,7 +322,7 @@
         </section>
       </div>
 
-      <section class="panel community-panel" id="community">
+      <section class="panel community-panel" id="community" data-tab-view="community">
         <div class="panel-heading">
           <div><div class="section-kicker">УЧИТЬСЯ ВМЕСТЕ</div><h2>Друзья и общие дела</h2></div>
           <div class="community-heading-actions"><span class="community-private-note">Только по коду приглашения</span><button class="text-button" id="refreshCommunity" type="button">Обновить</button></div>
@@ -355,12 +367,24 @@
         </section>
       </section>
 
-      <section class="panel settings-panel" id="settings">
+      <section class="panel settings-panel" id="settings" data-tab-view="settings">
         <div class="panel-heading">
           <div><div class="section-kicker">ПОД СЕБЯ</div><h2>Настройки StudyFlow</h2></div>
           <span class="settings-sync-label">Синхронизация аккаунта</span>
         </div>
         <p class="schedule-description">Выбери тему, акцентный цвет, размер интерфейса и длительность фокус-сессий. Настройки сохраняются в профиле и применяются на других устройствах.</p>
+        <div class="background-settings">
+          <div class="background-settings-copy">
+            <strong>Фоновое изображение</strong>
+            <small>Выбери картинку с устройства. Она останется только в этом браузере и не будет видна другим пользователям.</small>
+            <span id="customBackgroundStatus" aria-live="polite">Используется стандартный фон</span>
+          </div>
+          <div class="background-settings-actions">
+            <label class="upload-button background-upload" for="customBackgroundFile">Выбрать изображение</label>
+            <input id="customBackgroundFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <button class="button button-quiet" id="removeCustomBackground" type="button">Убрать фон</button>
+          </div>
+        </div>
         <div class="settings-grid">
           <label class="settings-field">Тема интерфейса
             <select id="settingTheme">
@@ -403,6 +427,22 @@
         </div>
       </section>
 
+
+      <section class="panel rules-panel" id="rules" data-tab-view="rules">
+        <div class="panel-heading"><div><div class="section-kicker">ВАЖНО ЗНАТЬ</div><h2>Правила пользования StudyFlow</h2></div><span class="focus-badge">ПРАВИЛА СЕРВИСА</span></div>
+        <p class="rules-intro">StudyFlow — учебный помощник. Используя сайт, придерживайся этих правил, чтобы пространство оставалось безопасным и удобным для всех.</p>
+        <div class="rules-list">
+          <article class="rule-item"><span class="rule-number">01</span><div><h3>Уважительное общение</h3><p>Общайся корректно. Запрещены травля, угрозы, оскорбления, дискриминация, публикация чужих личных данных и выдача себя за другого человека.</p></div></article>
+          <article class="rule-item"><span class="rule-number">02</span><div><h3>Защита аккаунта</h3><p>Не передавай пароль и коды входа другим людям. Используй только свой аккаунт. Не пытайся получить доступ к чужим задачам, профилям или перепискам.</p></div></article>
+          <article class="rule-item"><span class="rule-number">03</span><div><h3>Личные данные</h3><p>Не добавляй в задачи и чаты домашний адрес, телефон, пароли, медицинские сведения, точное местоположение и другие чувствительные данные. Код друга отправляй только знакомым людям.</p></div></article>
+          <article class="rule-item"><span class="rule-number">04</span><div><h3>Друзья и общие задачи</h3><p>Добавляй только тех, кого знаешь и кому доверяешь. Общие задачи доступны участникам подтверждённой дружбы. Личные задачи, расписание, PDF и чаты автоматически не становятся общими.</p></div></article>
+          <article class="rule-item"><span class="rule-number">05</span><div><h3>Ответственное использование ИИ</h3><p>ИИ может ошибаться. Проверяй важные сведения по учебнику или с преподавателем. Используй ответы как помощь в понимании, а не для обмана или выдачи чужой работы за свою.</p></div></article>
+          <article class="rule-item"><span class="rule-number">06</span><div><h3>Изображения и материалы</h3><p>Загружай только изображения и материалы, которыми имеешь право пользоваться. Не размещай оскорбительный, незаконный или чужой личный контент. Фоновая картинка хранится локально в этом браузере.</p></div></article>
+          <article class="rule-item"><span class="rule-number">07</span><div><h3>Сохранность данных</h3><p>StudyFlow — учебный проект, а не гарантированное облачное хранилище. Регулярно экспортируй резервную копию задач и не полагайся на сайт как на единственное место хранения важных материалов.</p></div></article>
+          <article class="rule-item"><span class="rule-number">08</span><div><h3>Безопасность сервиса</h3><p>Не используй сайт для спама, вредоносных ссылок, попыток обойти ограничения или нарушить работу сервиса. При проблеме обратись к взрослому, который помогает с проектом.</p></div></article>
+        </div>
+        <p class="rules-note">Продолжая пользоваться StudyFlow, ты соглашаешься соблюдать эти правила. Это правила учебного проекта, а не юридическая оферта или замена официальной политики конфиденциальности.</p>
+      </section>
       <footer class="page-footer">
         <span>STUDYFLOW · УЧИСЬ СПОКОЙНО</span>
         <span>Бесплатный учебный планировщик</span>
