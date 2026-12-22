@@ -132,6 +132,7 @@ function applyPreferencesUI() {
 function savePdfSchedule() {
   if (!pdfScheduleData) {
     localStorage.removeItem(SCHEDULE_PDF_STORAGE_KEY);
+    queueWorkspaceSync();
     return;
   }
   try {
@@ -770,7 +771,7 @@ $('#taskFilters').addEventListener('click', event => {
   renderTasks();
 });
 $('#exportTasks').addEventListener('click', () => {
-  const backup = { app: 'StudyFlow', exportedAt: new Date().toISOString(), tasks, scheduleEvents, pdfScheduleData };
+  const backup = { app: 'StudyFlow', exportedAt: new Date().toISOString(), tasks, scheduleEvents, pdfScheduleData, preferences };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type:'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -795,13 +796,14 @@ $('#importTasksFile').addEventListener('change', async event => {
     }));
     if (!valid.length && incoming.length) throw new Error('В файле нет корректных задач');
     tasks = valid; saveTasks(); renderTasks();
+    if (parsed.preferences && typeof parsed.preferences === 'object') { preferences = normalizePreferences(parsed.preferences); savePreferences(); }
     if (Array.isArray(parsed.scheduleEvents)) {
       scheduleEvents = parsed.scheduleEvents.filter(item => item && typeof item.title === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(item.date || '')).slice(0,500);
       saveSchedule(); renderSchedule(scheduleEvents);
       $('#scheduleStatus').textContent = `Восстановлено событий: ${scheduleEvents.length}`;
     }
     if (parsed.pdfScheduleData && typeof parsed.pdfScheduleData.text === 'string') {
-      pdfScheduleData = { name: String(parsed.pdfScheduleData.name || 'Расписание.pdf'), pages: Number(parsed.pdfScheduleData.pages || 0), uploadedAt: parsed.pdfScheduleData.uploadedAt || new Date().toISOString(), text: parsed.pdfScheduleData.text.slice(0,14000) };
+      pdfScheduleData = { name: String(parsed.pdfScheduleData.name || 'Расписание.pdf'), pages: Number(parsed.pdfScheduleData.pages || 0), eventsCount: Number(parsed.pdfScheduleData.eventsCount || 0), days: Array.isArray(parsed.pdfScheduleData.days) ? parsed.pdfScheduleData.days.slice(0,60) : [], uploadedAt: parsed.pdfScheduleData.uploadedAt || new Date().toISOString(), text: parsed.pdfScheduleData.text.slice(0,14000) };
       savePdfSchedule(); renderPdfSchedulePreview();
       $('#scheduleStatus').textContent = 'Восстановлено PDF-расписание';
     }
