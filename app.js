@@ -91,42 +91,42 @@ function loadPreferences() {
   catch { return { ...DEFAULT_PREFERENCES }; }
 }
 function savePreferences() {
-  preferences = normalizePreferences(preferences);
+  preferences=normalizePreferences(preferences);
   localStorage.setItem(PREFERENCES_STORAGE_KEY,JSON.stringify(preferences));
   applyPreferencesUI();
   queueWorkspaceSync();
 }
 function applyPreferencesUI() {
-  const root = document.documentElement;
-  const accentMap = {
+  const root=document.documentElement;
+  const accentMap={
     violet:{main:'#8e83ff',soft:'rgba(142,131,255,.18)'},
     blue:{main:'#62a8ff',soft:'rgba(98,168,255,.18)'},
     teal:{main:'#55c9b8',soft:'rgba(85,201,184,.18)'},
     rose:{main:'#f084ad',soft:'rgba(240,132,173,.18)'}
   };
-  const accent = accentMap[preferences.accent] || accentMap.violet;
-  root.dataset.theme = preferences.theme;
-  root.dataset.density = preferences.density;
-  root.dataset.reduceMotion = String(preferences.reduceMotion);
+  const accent=accentMap[preferences.accent]||accentMap.violet;
+  root.dataset.theme=preferences.theme;
+  root.dataset.density=preferences.density;
+  root.dataset.reduceMotion=String(preferences.reduceMotion);
   root.style.setProperty('--accent',accent.main);
   root.style.setProperty('--purple',accent.main);
   root.style.setProperty('--accent-soft',accent.soft);
   root.style.setProperty('--font-scale',String(preferences.fontScale));
-  if ($('#settingTheme')) $('#settingTheme').value=preferences.theme;
-  if ($('#settingAccent')) $('#settingAccent').value=preferences.accent;
-  if ($('#settingFontScale')) $('#settingFontScale').value=String(Math.round(preferences.fontScale*100));
-  if ($('#settingFontScaleValue')) $('#settingFontScaleValue').textContent=Math.round(preferences.fontScale*100)+'%';
-  if ($('#settingDensity')) $('#settingDensity').value=preferences.density;
-  if ($('#settingFocusMinutes')) $('#settingFocusMinutes').value=String(preferences.focusMinutes);
-  if ($('#settingBreakMinutes')) $('#settingBreakMinutes').value=String(preferences.breakMinutes);
-  if ($('#settingReduceMotion')) $('#settingReduceMotion').checked=preferences.reduceMotion;
-  if ($('#timerBreak')) $('#timerBreak').textContent='Перерыв '+preferences.breakMinutes+' мин';
-  if (typeof timerHandle !== 'undefined' && !timerHandle && typeof updateTimer === 'function') {
+  if($('#settingTheme'))$('#settingTheme').value=preferences.theme;
+  if($('#settingAccent'))$('#settingAccent').value=preferences.accent;
+  if($('#settingFontScale'))$('#settingFontScale').value=String(Math.round(preferences.fontScale*100));
+  if($('#settingFontScaleValue'))$('#settingFontScaleValue').textContent=Math.round(preferences.fontScale*100)+'%';
+  if($('#settingDensity'))$('#settingDensity').value=preferences.density;
+  if($('#settingFocusMinutes'))$('#settingFocusMinutes').value=String(preferences.focusMinutes);
+  if($('#settingBreakMinutes'))$('#settingBreakMinutes').value=String(preferences.breakMinutes);
+  if($('#settingReduceMotion'))$('#settingReduceMotion').checked=preferences.reduceMotion;
+  if($('#timerBreak'))$('#timerBreak').textContent='Перерыв '+preferences.breakMinutes+' мин';
+  if(typeof timerHandle!=='undefined'&&!timerHandle&&typeof updateTimer==='function'){
     timerDurationSeconds=preferences.focusMinutes*60;
     timerSeconds=timerDurationSeconds;
     updateTimer();
-    if ($('#timerHint')) $('#timerHint').textContent=preferences.focusMinutes+' минут на одну задачу. Затем — короткий перерыв.';
-    if ($('#timerStart')) $('#timerStart').textContent='Начать фокус';
+    if($('#timerHint'))$('#timerHint').textContent=preferences.focusMinutes+' минут на одну задачу. Затем — короткий перерыв.';
+    if($('#timerStart'))$('#timerStart').textContent='Начать фокус';
   }
 }
 function savePdfSchedule() {
@@ -157,15 +157,15 @@ function renderPdfSchedulePreview() {
   }
   panel.classList.remove('hidden');
   $('#pdfScheduleName').textContent = pdfScheduleData.name || 'Расписание из PDF';
-  const count = Number(pdfScheduleData.eventsCount || 0);
-  $('#pdfScheduleMeta').textContent = (count ? count + ' занятий распознано · ' : '') + (pdfScheduleData.pages || '?') + ' стр. · данные доступны ИИ-помощникам';
+  const count=Number(pdfScheduleData.eventsCount||0);
+  $('#pdfScheduleMeta').textContent=(count?count+' занятий распознано · ':'')+(pdfScheduleData.pages||'?')+' стр. · данные доступны ИИ-помощникам';
   $('#pdfScheduleText').textContent = pdfScheduleData.text.slice(0,4500);
 }
 async function loadPdfJs() {
-  if (!pdfjsModulePromise) {
-    pdfjsModulePromise = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs')
-      .then(pdfjs => { pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs'; return pdfjs; })
-      .catch(error => { pdfjsModulePromise=null; throw new Error('Не удалось загрузить PDF.js: '+(error.message||error)); });
+  if(!pdfjsModulePromise){
+    pdfjsModulePromise=import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.mjs')
+      .then(pdfjs=>{pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.mjs';return pdfjs;})
+      .catch(error=>{pdfjsModulePromise=null;throw new Error('Не удалось загрузить PDF.js: '+(error.message||error));});
   }
   return pdfjsModulePromise;
 }
@@ -186,7 +186,11 @@ function pdfPageToLines(items) {
 function parsePdfSchedulePage(items,pageWidth,fileName) {
   const dayPattern=/(понедельник|вторник|среда|четверг|пятница|суббота|воскресенье)[,\s]+(\d{1,2})\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i;
   const months={января:1,февраля:2,марта:3,апреля:4,мая:5,июня:6,июля:7,августа:8,сентября:9,октября:10,ноября:11,декабря:12};
-  const points=(items||[]).map(item=>({text:String(item.str||'').replace(/\s+/g,' ').trim(),x:Number(item.transform?.[4]||0),y:Number(item.transform?.[5]||0)})).filter(item=>item.text);
+  const points=(items||[]).map(item=>({
+    text:String(item.str||'').replace(/\s+/g,' ').trim(),
+    x:Number(item.transform?.[4]||0),
+    y:Number(item.transform?.[5]||0)
+  })).filter(item=>item.text);
   const rows=[];
   for(const item of points){
     let row=rows.find(candidate=>Math.abs(candidate.y-item.y)<=2.8);
@@ -247,10 +251,7 @@ function parsePdfSchedulePage(items,pageWidth,fileName) {
       note,stamp:header.date+'T'+timeItem.start
     });
   }
-  return {
-    events,
-    days:headers.map(({date,dayName,dateLabel})=>({date,dayName,dateLabel}))
-  };
+  return {events,days:headers.map(({date,dayName,dateLabel})=>({date,dayName,dateLabel}))};
 }
 async function extractTextFromPdf(file) {
   const pdfjs=await loadPdfJs();
@@ -274,7 +275,7 @@ async function extractTextFromPdf(file) {
     if(text.replace(/\s/g,'').length<25)throw new Error('В PDF не найден текст. Возможно, это скан или фотография. Сейчас поддерживаются PDF с выделяемым текстом.');
     const uniqueDays=[...new Map(allDays.map(day=>[day.date,day])).values()].sort((a,b)=>a.date.localeCompare(b.date));
     const uniqueEvents=[...new Map(allEvents.map(event=>[event.date+'|'+event.time+'|'+event.title,event])).values()].sort((a,b)=>a.stamp.localeCompare(b.stamp));
-    if(!uniqueEvents.length)throw new Error('Текст PDF прочитан, но занятия не распознаны. Нужен PDF с колонками дней, датами и интервалами времени.');
+    if(!uniqueEvents.length)throw new Error('Текст PDF прочитан, но занятия не распознаны. Для импорта нужен PDF с названиями дней, датами и интервалами времени.');
     return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays};
   }finally{await pdf.destroy();}
 }
@@ -436,7 +437,7 @@ function deactivateUser() {
   workspaceSaveTimer = null;
   currentUser = null;
   currentProfile = null;
-  focusCount = 0;
+  focusCount=0;
   preferences={...DEFAULT_PREFERENCES};
   localStorage.setItem(PREFERENCES_STORAGE_KEY,JSON.stringify(preferences));
   applyPreferencesUI();
@@ -803,9 +804,7 @@ function bindPreferenceControls(){
   $('#settingFocusMinutes').addEventListener('change',event=>{preferences.focusMinutes=Number(event.target.value)||25;savePreferences();});
   $('#settingBreakMinutes').addEventListener('change',event=>{preferences.breakMinutes=Number(event.target.value)||5;savePreferences();});
   $('#settingReduceMotion').addEventListener('change',event=>{preferences.reduceMotion=event.target.checked;savePreferences();});
-  $('#resetSettings').addEventListener('click',()=>{
-    preferences={...DEFAULT_PREFERENCES};savePreferences();showToast('Настройки сброшены');
-  });
+  $('#resetSettings').addEventListener('click',()=>{preferences={...DEFAULT_PREFERENCES};savePreferences();showToast('Настройки сброшены');});
 }
 
 
@@ -821,7 +820,12 @@ function renderSchedule(events,dayHeaders=null) {
     const key=event.date||'undated';
     if(!groups.has(key)){
       const dateObject=event.date?dateFromISO(event.date):null;
-      groups.set(key,{date:key,dayName:event.dayName||(dateObject?new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(dateObject):'Без даты'),dateLabel:event.dateLabel||(dateObject?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(dateObject):'Без даты'),events:[]});
+      groups.set(key,{
+        date:key,
+        dayName:event.dayName||(dateObject?new Intl.DateTimeFormat('ru-RU',{weekday:'long'}).format(dateObject):'Без даты'),
+        dateLabel:event.dateLabel||(dateObject?new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(dateObject):'Без даты'),
+        events:[]
+      });
     }
     groups.get(key).events.push(event);
   });
@@ -836,7 +840,9 @@ function renderSchedule(events,dayHeaders=null) {
     heading.textContent=day.dayName?(day.dayName+(day.dateLabel?', '+day.dateLabel:'')):day.dateLabel;
     card.appendChild(heading);
     const rows=document.createElement('div');rows.className='schedule-day-events';
-    if(!day.events.length){const empty=document.createElement('div');empty.className='schedule-day-empty';empty.textContent='Занятий нет';rows.appendChild(empty);}
+    if(!day.events.length){
+      const empty=document.createElement('div');empty.className='schedule-day-empty';empty.textContent='Занятий нет';rows.appendChild(empty);
+    }
     day.events.sort((a,b)=>String(a.stamp||'').localeCompare(String(b.stamp||'')));
     day.events.forEach(event=>{
       const row=document.createElement('div');row.className='schedule-event';
@@ -845,7 +851,9 @@ function renderSchedule(events,dayHeaders=null) {
       const details=document.createElement('div');details.className='event-details';
       const name=document.createElement('div');name.className='event-name';name.textContent=event.title||'Занятие';
       details.appendChild(name);
-      if(event.note){const note=document.createElement('span');note.className='event-note';note.textContent=event.note;details.appendChild(note);}
+      if(event.note){
+        const note=document.createElement('span');note.className='event-note';note.textContent=event.note;details.appendChild(note);
+      }
       row.append(time,divider,details);rows.appendChild(row);
     });
     card.appendChild(rows);list.appendChild(card);
@@ -890,13 +898,10 @@ $('#schedulePdfFile').addEventListener('change', async event => {
   if (label) { label.textContent = 'Читаю PDF…'; label.classList.add('is-loading'); }
   $('#scheduleStatus').textContent = 'Извлечение текста из PDF…';
   try {
-    const result = await extractTextFromPdf(file);
-    scheduleEvents=result.events;
-    saveSchedule();
+    const result=await extractTextFromPdf(file);
+    scheduleEvents=result.events;saveSchedule();
     pdfScheduleData={name:file.name,pages:result.pages,eventsCount:result.events.length,days:result.days,uploadedAt:new Date().toISOString(),text:result.text};
-    savePdfSchedule();
-    renderSchedule(scheduleEvents,result.days);
-    renderPdfSchedulePreview();
+    savePdfSchedule();renderSchedule(scheduleEvents,result.days);renderPdfSchedulePreview();
     $('#scheduleStatus').textContent='Загружено занятий: '+result.events.length+' · '+result.pages+' стр.';
     showToast('Распознано занятий: '+result.events.length);
   } catch (error) {
@@ -913,7 +918,6 @@ $('#clearPdfSchedule').addEventListener('click', () => {
   savePdfSchedule();
   renderPdfSchedulePreview();
   $('#scheduleStatus').textContent = 'Текст PDF удалён';
-  renderSchedule(scheduleEvents,[]);
   showToast('Расписание из PDF удалено');
 });
 $('#scheduleFile').addEventListener('change', async event => {
@@ -921,7 +925,9 @@ $('#scheduleFile').addEventListener('change', async event => {
   if (!file.name.toLowerCase().endsWith('.ics')) { showToast('Нужен файл календаря .ics'); return; }
   try {
     const text = await file.text(); const events = parseICS(text).filter(item => item.date >= localDate());
-    scheduleEvents = events; saveSchedule(); renderSchedule(scheduleEvents, []); $('#scheduleStatus').textContent = `Загружено событий: ${events.length}`;
+    scheduleEvents=events;saveSchedule();
+    if(pdfScheduleData){pdfScheduleData.days=[];pdfScheduleData.eventsCount=0;savePdfSchedule();}
+    renderSchedule(scheduleEvents,[]);$('#scheduleStatus').textContent=`Загружено событий: ${events.length}`;
     showToast(`Импортировано событий: ${events.length}`);
   } catch { showToast('Не удалось прочитать файл календаря'); }
   event.target.value = '';
@@ -949,11 +955,11 @@ $('#timerStart').addEventListener('click', () => {
   $('#timerStart').textContent = 'Пауза'; $('#timerHint').textContent = 'Сосредоточься на одной задаче. Ты справишься.';
   timerHandle = setInterval(() => {
     timerSeconds--; updateTimer();
-    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds === preferences.focusMinutes*60) { focusCount++; localStorage.setItem(`studyflow.focus.${currentUser?.id || 'guest'}.${localDate()}`, String(focusCount)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
+    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds===preferences.focusMinutes*60) { focusCount++; localStorage.setItem(`studyflow.focus.${currentUser?.id || 'guest'}.${localDate()}`, String(focusCount)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
   }, 1000);
 });
 $('#timerBreak').addEventListener('click', () => {
-  stopTimer(); timerSeconds=preferences.breakMinutes*60; timerDurationSeconds=preferences.breakMinutes*60; updateTimer();
+  stopTimer();timerSeconds=preferences.breakMinutes*60;timerDurationSeconds=preferences.breakMinutes*60;updateTimer();
   $('#timerStart').textContent='Начать перерыв';
   $('#timerHint').textContent = 'Пять минут отдыха. Отойди от экрана, если можешь.';
   showToast('Таймер перерыва установлен на 5 минут');
@@ -982,12 +988,42 @@ function setAIStatus(text) {
 }
 let mathJaxPromise=null;
 async function renderMathInBubble(element) {
-  if(!element||!/(\\\(|\\\[|\$\$?)/.test(element.textContent||''))return;
+  const source=element?.textContent||'';
+  if(!element||!(source.includes('\\(')||source.includes('\\[')||source.includes('$')))return;
   try{
     if(!window.MathJax?.typesetPromise){
       if(!mathJaxPromise){
         window.MathJax={
-          tex:{inlineMath:[['\\(','\\)'],['
+          tex:{
+            inlineMath:[['\\(','\\)'],['$','$']],
+            displayMath:[['\\[','\\]'],['$$','$$']],
+            processEscapes:true
+          },
+          options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']},
+          startup:{typeset:false}
+        };
+        mathJaxPromise=new Promise((resolve,reject)=>{
+          const script=document.createElement('script');
+          script.id='studyflow-mathjax';script.async=true;
+          script.src='https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js';
+          script.onload=()=>Promise.resolve(window.MathJax.startup?.promise).then(resolve).catch(reject);
+          script.onerror=()=>reject(new Error('MathJax CDN unavailable'));
+          document.head.appendChild(script);
+        });
+      }
+      await mathJaxPromise;
+    }
+    await window.MathJax.typesetPromise([element]);
+  }catch(error){console.warn('StudyFlow formula rendering unavailable:',error);}
+}
+function appendBubble(text,type) {
+  const bubble=document.createElement('div');
+  bubble.className=type==='user'?'user-bubble':'assistant-bubble';
+  bubble.textContent=text;
+  const messages=$('#chatMessages');messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight;
+  if(type!=='user')void renderMathInBubble(bubble);
+  return bubble;
+}
 async function askAgent(message, agentKey) {
   if (!supabaseClient || !currentUser || !cloudReady) {
     throw new Error('Войди в аккаунт, чтобы пользоваться ИИ StudyFlow.');
@@ -1002,7 +1038,7 @@ async function askAgent(message, agentKey) {
 
   const tasksContext = tasks.filter(task => !task.done).slice(0,10)
     .map(({title,subject,due,priority}) => ({title,subject,due,priority}));
-  const scheduleContext = scheduleEvents.slice(0,60).map(({title,date,time,note}) => ({title,date,time,note}));
+  const scheduleContext=scheduleEvents.slice(0,60).map(({title,date,time,note})=>({title,date,time,note}));
   const messages = [
     ...chatHistory[agentKey].slice(-8),
     { role: 'user', content: message }
@@ -1089,246 +1125,8 @@ document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('cl
   document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
 }));
 $('#taskDate').min=localDate();
-bindPreferenceControls();
-applyPreferencesUI();
+bindPreferenceControls();applyPreferencesUI();
 updateDate();renderTasks();renderSchedule(scheduleEvents);renderPdfSchedulePreview();updateTimer();
-$('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
-showAuthView('login');
-showLoggedOutScreen();
-initializeAuth();
-,'
-async function askAgent(message, agentKey) {
-  if (!supabaseClient || !currentUser || !cloudReady) {
-    throw new Error('Войди в аккаунт, чтобы пользоваться ИИ StudyFlow.');
-  }
-  if (!AI_WORKER_URL || AI_WORKER_URL.includes('YOUR-WORKER')) {
-    throw new Error('Серверный ИИ ещё не настроен. Администратор должен развернуть Cloudflare Worker и заполнить config.js.');
-  }
-  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
-  if (sessionError) throw sessionError;
-  const session = sessionData?.session;
-  if (!session?.access_token) throw new Error('Сессия истекла. Войди в аккаунт ещё раз.');
-
-  const tasksContext = tasks.filter(task => !task.done).slice(0,10)
-    .map(({title,subject,due,priority}) => ({title,subject,due,priority}));
-  const scheduleContext = scheduleEvents.slice(0,60).map(({title,date,time,note}) => ({title,date,time,note}));
-  const messages = [
-    ...chatHistory[agentKey].slice(-8),
-    { role: 'user', content: message }
-  ];
-  const response = await fetch(AI_WORKER_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': 'Bearer ' + session.access_token,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      agent: agentKey,
-      messages,
-      tasks: tasksContext,
-      schedule: scheduleContext,
-      pdfScheduleText: ''
-    })
-  });
-  let result = {};
-  try { result = await response.json(); } catch { /* use generic status below */ }
-  if (!response.ok) {
-    const error = new Error(result.error || ('Сервер ИИ вернул ошибку: ' + response.status));
-    error.status = response.status;
-    throw error;
-  }
-  if (typeof result.reply !== 'string' || !result.reply.trim()) {
-    throw new Error('Сервер ИИ не вернул текстовый ответ.');
-  }
-  chatHistory[agentKey].push(
-    { role: 'user', content: message },
-    { role: 'assistant', content: result.reply.trim() }
-  );
-  if (chatHistory[agentKey].length > 12) {
-    chatHistory[agentKey] = chatHistory[agentKey].slice(-12);
-  }
-  saveChatHistory();
-  setAIStatus('СЕРВЕРНЫЙ ИИ ГОТОВ');
-  return result.reply.trim();
-}
-$('#chatForm').addEventListener('submit', async event => {
-  event.preventDefault();
-  const input = $('#agentMessage');
-  const message = input.value.trim();
-  if (!message) return;
-
-  const agentKey = selectedAgent;
-  appendBubble(message, 'user');
-  input.value = '';
-  const pending = document.createElement('div');
-  pending.className = 'assistant-bubble';
-  pending.textContent = 'Отправляю запрос на сервер StudyFlow AI…';
-  $('#chatMessages').appendChild(pending);
-  $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
-
-  const sendButton = $('#chatForm').querySelector('button[type="submit"]');
-  sendButton.disabled = true;
-  input.disabled = true;
-  try {
-    const answer = await askAgent(message, agentKey);
-    pending.textContent = answer;
-  } catch (error) {
-    console.error('StudyFlow website AI failed:', error);
-    pending.textContent = error.message || 'Не удалось получить ответ от ИИ.';
-    setAIStatus(error.status === 429 ? 'ДНЕВНОЙ ЛИМИТ' : 'ОШИБКА ИИ');
-  } finally {
-    sendButton.disabled = false;
-    input.disabled = false;
-    input.focus();
-    $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
-  }
-});
-document.querySelectorAll('[data-prompt]').forEach(button => {
-  button.addEventListener('click', () => {
-    $('#agentMessage').value = button.dataset.prompt || '';
-    $('#chatForm').requestSubmit();
-  });
-});
-
-
-$('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => {
-  $('#sidebar').classList.remove('open');
-  document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
-}));
-$('#taskDate').min = localDate();
-updateDate(); renderTasks(); renderSchedule(scheduleEvents); renderPdfSchedulePreview(); updateTimer();
-$('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
-showAuthView('login');
-showLoggedOutScreen();
-initializeAuth();
-]],displayMath:[['\\[','\\]'],['$','$']],processEscapes:true},
-          options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']},
-          startup:{typeset:false}
-        };
-        mathJaxPromise=new Promise((resolve,reject)=>{
-          const script=document.createElement('script');
-          script.id='studyflow-mathjax';script.async=true;
-          script.src='https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js';
-          script.onload=()=>Promise.resolve(window.MathJax.startup?.promise).then(resolve).catch(reject);
-          script.onerror=()=>reject(new Error('MathJax CDN unavailable'));
-          document.head.appendChild(script);
-        });
-      }
-      await mathJaxPromise;
-    }
-    await window.MathJax.typesetPromise([element]);
-  }catch(error){console.warn('StudyFlow formula rendering unavailable:',error);}
-}
-function appendBubble(text,type) {
-  const bubble=document.createElement('div');
-  bubble.className=type==='user'?'user-bubble':'assistant-bubble';
-  bubble.textContent=text;
-  const messages=$('#chatMessages');messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight;
-  if(type!=='user')void renderMathInBubble(bubble);
-  return bubble;
-}
-async function askAgent(message, agentKey) {
-  if (!supabaseClient || !currentUser || !cloudReady) {
-    throw new Error('Войди в аккаунт, чтобы пользоваться ИИ StudyFlow.');
-  }
-  if (!AI_WORKER_URL || AI_WORKER_URL.includes('YOUR-WORKER')) {
-    throw new Error('Серверный ИИ ещё не настроен. Администратор должен развернуть Cloudflare Worker и заполнить config.js.');
-  }
-  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
-  if (sessionError) throw sessionError;
-  const session = sessionData?.session;
-  if (!session?.access_token) throw new Error('Сессия истекла. Войди в аккаунт ещё раз.');
-
-  const tasksContext = tasks.filter(task => !task.done).slice(0,10)
-    .map(({title,subject,due,priority}) => ({title,subject,due,priority}));
-  const scheduleContext = scheduleEvents.slice(0,60).map(({title,date,time,note}) => ({title,date,time,note}));
-  const messages = [
-    ...chatHistory[agentKey].slice(-8),
-    { role: 'user', content: message }
-  ];
-  const response = await fetch(AI_WORKER_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': 'Bearer ' + session.access_token,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      agent: agentKey,
-      messages,
-      tasks: tasksContext,
-      schedule: scheduleContext,
-      pdfScheduleText: ''
-    })
-  });
-  let result = {};
-  try { result = await response.json(); } catch { /* use generic status below */ }
-  if (!response.ok) {
-    const error = new Error(result.error || ('Сервер ИИ вернул ошибку: ' + response.status));
-    error.status = response.status;
-    throw error;
-  }
-  if (typeof result.reply !== 'string' || !result.reply.trim()) {
-    throw new Error('Сервер ИИ не вернул текстовый ответ.');
-  }
-  chatHistory[agentKey].push(
-    { role: 'user', content: message },
-    { role: 'assistant', content: result.reply.trim() }
-  );
-  if (chatHistory[agentKey].length > 12) {
-    chatHistory[agentKey] = chatHistory[agentKey].slice(-12);
-  }
-  saveChatHistory();
-  setAIStatus('СЕРВЕРНЫЙ ИИ ГОТОВ');
-  return result.reply.trim();
-}
-$('#chatForm').addEventListener('submit', async event => {
-  event.preventDefault();
-  const input = $('#agentMessage');
-  const message = input.value.trim();
-  if (!message) return;
-
-  const agentKey = selectedAgent;
-  appendBubble(message, 'user');
-  input.value = '';
-  const pending = document.createElement('div');
-  pending.className = 'assistant-bubble';
-  pending.textContent = 'Отправляю запрос на сервер StudyFlow AI…';
-  $('#chatMessages').appendChild(pending);
-  $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
-
-  const sendButton = $('#chatForm').querySelector('button[type="submit"]');
-  sendButton.disabled = true;
-  input.disabled = true;
-  try {
-    const answer = await askAgent(message, agentKey);
-    pending.textContent = answer;
-  } catch (error) {
-    console.error('StudyFlow website AI failed:', error);
-    pending.textContent = error.message || 'Не удалось получить ответ от ИИ.';
-    setAIStatus(error.status === 429 ? 'ДНЕВНОЙ ЛИМИТ' : 'ОШИБКА ИИ');
-  } finally {
-    sendButton.disabled = false;
-    input.disabled = false;
-    input.focus();
-    $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
-  }
-});
-document.querySelectorAll('[data-prompt]').forEach(button => {
-  button.addEventListener('click', () => {
-    $('#agentMessage').value = button.dataset.prompt || '';
-    $('#chatForm').requestSubmit();
-  });
-});
-
-
-$('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => {
-  $('#sidebar').classList.remove('open');
-  document.querySelectorAll('.nav-link').forEach(item => item.classList.toggle('active', item === link));
-}));
-$('#taskDate').min = localDate();
-updateDate(); renderTasks(); renderSchedule(scheduleEvents); renderPdfSchedulePreview(); updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
 showAuthView('login');
 showLoggedOutScreen();
