@@ -56,23 +56,23 @@ grant select, insert, update, delete on table public.friendships to authenticate
 drop policy if exists studyflow_friendships_select_pair on public.friendships;
 create policy studyflow_friendships_select_pair
 on public.friendships for select to authenticated
-using (auth.uid() = requester_id or auth.uid() = addressee_id);
+using ((select auth.uid()) = requester_id or (select auth.uid()) = addressee_id);
 
 drop policy if exists studyflow_friendships_send_request on public.friendships;
 create policy studyflow_friendships_send_request
 on public.friendships for insert to authenticated
-with check (auth.uid() = requester_id and status = 'pending' and requester_id <> addressee_id);
+with check ((select auth.uid()) = requester_id and status = 'pending' and requester_id <> addressee_id);
 
 drop policy if exists studyflow_friendships_respond_request on public.friendships;
 create policy studyflow_friendships_respond_request
 on public.friendships for update to authenticated
-using (auth.uid() = addressee_id and status = 'pending')
-with check (auth.uid() = addressee_id and status in ('accepted', 'declined'));
+using ((select auth.uid()) = addressee_id and status = 'pending')
+with check ((select auth.uid()) = addressee_id and status in ('accepted', 'declined'));
 
 drop policy if exists studyflow_friendships_cancel_request on public.friendships;
 create policy studyflow_friendships_cancel_request
 on public.friendships for delete to authenticated
-using (auth.uid() = requester_id or auth.uid() = addressee_id);
+using ((select auth.uid()) = requester_id or (select auth.uid()) = addressee_id);
 
 create or replace function public.prevent_friendship_member_change()
 returns trigger language plpgsql set search_path = ''
@@ -92,16 +92,17 @@ create trigger studyflow_friendship_members_immutable
 before update on public.friendships
 for each row execute function public.prevent_friendship_member_change();
 
+drop policy if exists studyflow_profile_select_own on public.profiles;
 drop policy if exists studyflow_profile_select_friends on public.profiles;
 create policy studyflow_profile_select_friends
 on public.profiles for select to authenticated
 using (
-  id = auth.uid()
+  id = (select auth.uid())
   or exists (
     select 1 from public.friendships f
     where f.status = 'accepted'
-      and ((f.requester_id = auth.uid() and f.addressee_id = profiles.id)
-        or (f.addressee_id = auth.uid() and f.requester_id = profiles.id))
+      and ((f.requester_id = (select auth.uid()) and f.addressee_id = profiles.id)
+        or (f.addressee_id = (select auth.uid()) and f.requester_id = profiles.id))
   )
   or exists (
     select 1 from public.friendships f
@@ -132,13 +133,13 @@ grant select, insert, update, delete on table public.shared_tasks to authenticat
 drop policy if exists studyflow_shared_tasks_select_member on public.shared_tasks;
 create policy studyflow_shared_tasks_select_member
 on public.shared_tasks for select to authenticated
-using (auth.uid() = owner_id or auth.uid() = partner_id);
+using ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id);
 
 drop policy if exists studyflow_shared_tasks_insert_friend on public.shared_tasks;
 create policy studyflow_shared_tasks_insert_friend
 on public.shared_tasks for insert to authenticated
 with check (
-  auth.uid() = owner_id
+  (select auth.uid()) = owner_id
   and exists (
     select 1 from public.friendships f
     where f.status = 'accepted'
@@ -150,13 +151,13 @@ with check (
 drop policy if exists studyflow_shared_tasks_update_member on public.shared_tasks;
 create policy studyflow_shared_tasks_update_member
 on public.shared_tasks for update to authenticated
-using (auth.uid() = owner_id or auth.uid() = partner_id)
-with check (auth.uid() = owner_id or auth.uid() = partner_id);
+using ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id)
+with check ((select auth.uid()) = owner_id or (select auth.uid()) = partner_id);
 
 drop policy if exists studyflow_shared_tasks_delete_owner on public.shared_tasks;
 create policy studyflow_shared_tasks_delete_owner
 on public.shared_tasks for delete to authenticated
-using (auth.uid() = owner_id);
+using ((select auth.uid()) = owner_id);
 
 create or replace function public.prevent_shared_task_member_change()
 returns trigger language plpgsql set search_path = ''
@@ -175,6 +176,11 @@ drop trigger if exists studyflow_shared_task_members_immutable on public.shared_
 create trigger studyflow_shared_task_members_immutable
 before update on public.shared_tasks
 for each row execute function public.prevent_shared_task_member_change();
+
+create index if not exists friendships_requester_id_idx on public.friendships(requester_id);
+create index if not exists friendships_addressee_id_idx on public.friendships(addressee_id);
+create index if not exists shared_tasks_owner_id_idx on public.shared_tasks(owner_id);
+create index if not exists shared_tasks_partner_id_idx on public.shared_tasks(partner_id);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', false, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
