@@ -202,19 +202,21 @@ function parsePdfSchedulePage(items,pageWidth,fileName) {
   const colOf=x=>Math.min(2,Math.max(0,Math.floor((x/Math.max(pageWidth,1))*3)));
   const headers=[];
   for(const row of rows){
-    const rowItems=row.items.slice().sort((a,b)=>a.x-b.x);
-    const match=rowItems.map(item=>item.text).join(' ').match(dayPattern);
-    if(!match)continue;
-    const month=months[match[3].toLocaleLowerCase('ru')];
-    const date=year+'-'+String(month).padStart(2,'0')+'-'+String(Number(match[2])).padStart(2,'0');
-    const dateObject=dateFromISO(date);
-    headers.push({
-      date,
-      dayName:match[1].charAt(0).toLocaleUpperCase('ru')+match[1].slice(1).toLocaleLowerCase('ru'),
-      y:row.y,
-      column:colOf(rowItems.reduce((sum,item)=>sum+item.x,0)/rowItems.length),
-      dateLabel:new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'}).format(dateObject)
-    });
+    for(let column=0;column<3;column++){
+      const rowItems=row.items.filter(item=>colOf(item.x)===column).sort((a,b)=>a.x-b.x);
+      const match=rowItems.map(item=>item.text).join(' ').match(dayPattern);
+      if(!match)continue;
+      const month=months[match[3].toLocaleLowerCase('ru')];
+      const date=year+'-'+String(month).padStart(2,'0')+'-'+String(Number(match[2])).padStart(2,'0');
+      const dateObject=dateFromISO(date);
+      headers.push({
+        date,
+        dayName:match[1].charAt(0).toLocaleUpperCase('ru')+match[1].slice(1).toLocaleLowerCase('ru'),
+        y:row.y,
+        column,
+        dateLabel:new Intl.DateTimeFormat('ru-RU',{weekday:'short',day:'numeric',month:'short'}).format(dateObject)
+      });
+    }
   }
   const timeItems=points.map(item=>{
     const match=item.text.match(/(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})/);
