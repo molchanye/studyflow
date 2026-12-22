@@ -10,10 +10,65 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
+  <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="#" aria-label="StudyFlow">
+        <span class="brand-mark">S</span><span class="brand-name">Study<span>Flow</span></span>
+      </a>
+      <div class="auth-eyebrow"><span class="eyebrow-dot"></span> ЛИЧНОЕ УЧЕБНОЕ ПРОСТРАНСТВО</div>
+      <h1 id="authTitle">Твоя учёба.<br><span>Твой порядок.</span></h1>
+      <p class="auth-description">Войди или создай профиль, чтобы сохранять задачи, расписание и историю помощников между устройствами.</p>
+
+      <div class="auth-setup-warning hidden" id="authConfigWarning">
+        <strong>Нужна настройка сервиса</strong>
+        <span>Администратор сайта должен заполнить config.js, выполнить SQL-настройку Supabase и развернуть AI Worker. Инструкция находится в README_SETUP_RU.md.</span>
+      </div>
+
+      <div id="authLoginView">
+        <form class="auth-form" id="loginForm">
+          <label>Электронная почта
+            <input id="loginEmail" type="email" autocomplete="email" maxlength="180" required placeholder="you@example.com">
+          </label>
+          <label>Пароль
+            <input id="loginPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="Не менее 8 символов">
+          </label>
+          <button class="button button-primary auth-submit" type="submit">Войти в StudyFlow</button>
+        </form>
+        <div class="auth-switch-row">
+          <span>Впервые здесь?</span>
+          <button class="text-button" id="showSignup" type="button">Создать профиль</button>
+        </div>
+        <button class="auth-forgot" id="forgotPassword" type="button">Забыли пароль?</button>
+      </div>
+
+      <div id="authSignupView" class="hidden">
+        <form class="auth-form" id="signupForm">
+          <label>Как к тебе обращаться
+            <input id="signupName" type="text" autocomplete="nickname" minlength="1" maxlength="48" required placeholder="Например, Алекс">
+          </label>
+          <label>Электронная почта
+            <input id="signupEmail" type="email" autocomplete="email" maxlength="180" required placeholder="you@example.com">
+          </label>
+          <label>Пароль
+            <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Минимум 8 символов">
+          </label>
+          <button class="button button-primary auth-submit" type="submit">Создать аккаунт</button>
+        </form>
+        <div class="auth-switch-row">
+          <span>Уже есть аккаунт?</span>
+          <button class="text-button" id="showLogin" type="button">Войти</button>
+        </div>
+      </div>
+      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+      <p class="auth-privacy">Используй только данные, которыми разрешено делиться. Не указывай название школы, адрес, телефон или другие личные сведения. <a href="./PRIVACY_RU.md" target="_blank" rel="noopener">Как используются данные</a>.</p>
+    </div>
+  </section>
+
+  <div class="app-shell hidden" id="appShell">
     <aside class="sidebar" id="sidebar" aria-label="Основная навигация">
       <a class="brand" href="#overview" aria-label="StudyFlow — главная">
         <span class="brand-mark">S</span>
@@ -35,11 +90,11 @@
           <div class="mini-title">Твоя учёба — под контролем</div>
           <div class="mini-copy">Планируй небольшими шагами, следи за сроками и оставляй время на отдых.</div>
         </div>
-        <div class="profile-row">
-          <div class="avatar">S</div>
-          <div><div class="profile-name">Мой учебный профиль</div><div class="profile-status">Данные хранятся в этом браузере</div></div>
-          <span class="profile-more">···</span>
-        </div>
+        <button class="profile-row" id="openProfile" type="button">
+          <div class="avatar" id="sidebarAvatar">S</div>
+          <span class="profile-identity"><span class="profile-name" id="sidebarProfileName">Мой профиль</span><span class="profile-status" id="sidebarProfileEmail">Аккаунт не загружен</span></span>
+          <span class="profile-more">⚙</span>
+        </button>
       </div>
     </aside>
 
@@ -49,7 +104,7 @@
         <div class="breadcrumb">МОЁ ПРОСТРАНСТВО <span>/</span> ОБЗОР</div>
         <div class="topbar-right">
           <div class="today-label" id="todayLabel"></div>
-          <div class="top-avatar" aria-hidden="true">S</div>
+          <button class="top-avatar profile-trigger" id="topProfileButton" type="button" aria-label="Открыть профиль">S</button>
         </div>
       </header>
 
@@ -251,6 +306,26 @@
         <span>Бесплатный учебный планировщик</span>
       </footer>
     </main>
+
+    <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+      <section class="profile-modal">
+        <div class="modal-heading">
+          <div><div class="section-kicker">АККАУНТ</div><h2 id="profileModalTitle">Мой профиль</h2></div>
+          <button class="modal-close" id="closeProfile" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <form id="profileForm" class="auth-form">
+          <label>Имя профиля
+            <input id="profileDisplayName" type="text" minlength="1" maxlength="48" required>
+          </label>
+          <label>Электронная почта
+            <input id="profileEmail" type="email" disabled>
+          </label>
+          <p class="profile-data-note" id="profileDataNote">Задачи и расписание будут синхронизироваться с этим аккаунтом.</p>
+          <button class="button button-primary auth-submit" type="submit">Сохранить профиль</button>
+        </form>
+        <button class="button button-quiet logout-button" id="logoutButton" type="button">Выйти из аккаунта</button>
+      </section>
+    </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
