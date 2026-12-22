@@ -240,7 +240,7 @@
               <input id="schedulePdfFile" type="file" accept=".pdf,application/pdf" hidden>
             </div>
           </div>
-          <p class="schedule-description">Загрузи календарь ICS или школьное расписание в PDF. Текст PDF будет сохранён и доступен ИИ-помощникам.</p>
+          <p class="schedule-description">Загрузи календарь ICS или PDF с текстовым слоем. StudyFlow распознаёт дни, время и предметы в многоколонном расписании. Сканированные страницы без текстового слоя пока не поддерживаются.</p>
           <div class="schedule-list" id="scheduleList">
             <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Можно загрузить файл календаря или посмотреть пример.</small></div></div>
           </div>
@@ -324,7 +324,7 @@
               <option value="rose">Розовый</option>
             </select>
           </label>
-          <label class="settings-field">Размер текста <output id="settingFontScaleValue">100%</output>
+          <label class="settings-field">Размер текста в чате <output id="settingFontScaleValue">100%</output>
             <input id="settingFontScale" type="range" min="90" max="120" step="5" value="100">
           </label>
           <label class="settings-field">Плотность интерфейса
