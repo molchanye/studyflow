@@ -232,3 +232,52 @@ body{font-size:15px}
  .pdf-preview-heading{flex-direction:column}
  #pdfScheduleText{font-size:9px;max-height:180px}
 }
+
+
+/* ===== StudyFlow accounts, profiles and cloud AI ===== */
+.auth-screen{min-height:100vh;display:grid;place-items:center;padding:32px 18px;background:radial-gradient(circle at 15% 10%,#28254a 0,transparent 34%),radial-gradient(circle at 85% 85%,#1d3b49 0,transparent 30%),#101426}
+.auth-card{width:min(100%,480px);padding:36px 38px 30px;border:1px solid #3a3b65;background:linear-gradient(145deg,#1d2340,#151b30);border-radius:22px;box-shadow:0 28px 90px #0007}
+.auth-brand{margin:0 0 34px;padding:0}
+.auth-eyebrow{display:flex;align-items:center;gap:8px;color:#aab3d0;font-size:9px;font-weight:800;letter-spacing:1.6px;margin-bottom:12px}
+.auth-card h1{font-family:var(--display);font-size:35px;line-height:1.15;letter-spacing:-1.4px;margin:0}
+.auth-card h1 span{color:#a49cff}
+.auth-description{color:#9ba5c1;font-size:12px;line-height:1.7;margin:12px 0 22px}
+.auth-form{display:grid;gap:13px}
+.auth-form label{display:grid;gap:7px;color:#b5bfd8;font-size:11px;font-weight:700}
+.auth-form input{width:100%;min-width:0;background:#11182b;border:1px solid #3b4565;border-radius:9px;padding:12px 13px;color:#f5f6ff;font:inherit;font-weight:500;outline:none}
+.auth-form input:focus{border-color:#9388ff;box-shadow:0 0 0 3px #8e83ff20}
+.auth-form input::placeholder{color:#66728f}
+.auth-form input:disabled{opacity:.65}
+.auth-submit{width:100%;margin-top:5px;padding:13px 15px;font-size:12px}
+.auth-submit:disabled{opacity:.65;cursor:wait}
+.auth-switch-row{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;color:#96a1bf;font-size:11px}
+.auth-switch-row .text-button{font-size:11px}
+.auth-forgot{display:block;margin:11px auto 0;background:none;border:0;color:#8f9ab8;font-size:10px;text-decoration:underline;text-underline-offset:3px}
+.auth-message{min-height:18px;color:#aeb8d4;font-size:11px;line-height:1.55;text-align:center;margin:15px 0 0}
+.auth-message[data-type="error"]{color:#ff9daa}
+.auth-message[data-type="success"]{color:#8de2ba}
+.auth-privacy{border-top:1px solid var(--line);margin:18px 0 0;padding-top:14px;color:#74809e;font-size:9px;line-height:1.6}
+.auth-privacy a{color:#aaa2ff;text-decoration:none}
+.auth-setup-warning{display:grid;gap:6px;margin:15px 0;padding:12px;border:1px solid #69513d;border-radius:10px;background:#392c2b;color:#f1ca9e;font-size:10px;line-height:1.6}
+.auth-setup-warning span{color:#d8b99a}
+.profile-row{width:100%;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.profile-row:hover .profile-more{color:#c3bdff}
+.profile-identity{display:grid;gap:3px;min-width:0;flex:1}
+.profile-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-trigger{border:0;cursor:pointer}
+.modal-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:#070a16cc;backdrop-filter:blur(8px)}
+.profile-modal{width:min(100%,440px);padding:24px;background:#1a2037;border:1px solid #45456f;border-radius:17px;box-shadow:0 25px 80px #0008}
+.modal-heading{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:18px}
+.modal-heading h2{font-family:var(--display);font-size:21px;margin:0}
+.modal-close{width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:#252d49;color:#e3e5ff;font-size:21px}
+.profile-data-note{color:#8490ad;font-size:10px;line-height:1.5;margin:0}
+.logout-button{width:100%;margin-top:14px;padding:11px}
+.password-reset-panel{margin-top:20px;padding:15px;border:1px solid #45456f;border-radius:11px;background:#141a2d}
+.password-reset-panel h3{margin:0 0 12px;font-family:var(--display);font-size:15px}
+#aiHint{display:block}
+@media(max-width:520px){
+ .auth-card{padding:27px 21px 23px;border-radius:17px}
+ .auth-card h1{font-size:31px}
+ .profile-modal{padding:19px}
+}
