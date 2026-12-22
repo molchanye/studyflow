@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101426">
-  <meta name="description" content="StudyFlow — учебный планировщик с аккаунтами, синхронизацией задач и серверными ИИ-помощниками.">
-  <title>StudyFlow — умный учебный планировщик</title>
+  <meta name="theme-color" content="#f5f0e7">
+  <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
+  <title>StudyFlow — учебный блокнот</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
   <script src="./config.js" defer></script>
   <script src="./app.js" defer></script>
@@ -19,9 +19,9 @@
       <a class="brand auth-brand" href="#" aria-label="StudyFlow">
         <span class="brand-mark">S</span><span class="brand-name">Study<span>Flow</span></span>
       </a>
-      <div class="auth-eyebrow"><span class="eyebrow-dot"></span> ЛИЧНОЕ УЧЕБНОЕ ПРОСТРАНСТВО</div>
-      <h1 id="authTitle">Твоя учёба.<br><span>Твой порядок.</span></h1>
-      <p class="auth-description">Войди или создай профиль, чтобы сохранять задачи, расписание и историю помощников между устройствами.</p>
+      <div class="auth-eyebrow"><span class="eyebrow-dot"></span> ТВОЙ УЧЕБНЫЙ БЛОКНОТ</div>
+      <h1 id="authTitle">Спокойный ритм.<br><span>Ясные планы.</span></h1>
+      <p class="auth-description">Сохраняй задания и расписание, настраивай свой профиль и учись вместе с друзьями.</p>
 
       <div class="auth-setup-warning hidden" id="authConfigWarning">
         <strong>Нужна настройка сервиса</strong>
@@ -82,17 +82,18 @@
         <a class="nav-link" href="#schedule"><span class="nav-icon">▦</span>Расписание</a>
         <a class="nav-link" href="#focus"><span class="nav-icon">◷</span>Фокус-сессия</a>
         <a class="nav-link" href="#assistants"><span class="nav-icon">✧</span>ИИ-помощники</a>
+        <a class="nav-link" href="#community"><span class="nav-icon">♧</span>Друзья и общие дела</a>
         <a class="nav-link" href="#settings"><span class="nav-icon">⚙</span>Настройки</a>
       </nav>
 
       <div class="sidebar-bottom">
         <div class="mini-card">
-          <div class="mini-spark">✦ StudyFlow AI</div>
-          <div class="mini-title">Твоя учёба — под контролем</div>
-          <div class="mini-copy">Планируй небольшими шагами, следи за сроками и оставляй время на отдых.</div>
+          <div class="mini-spark">ЗАПИСКА НА ДЕНЬ</div>
+          <div class="mini-title">Не всё сразу — по одному делу</div>
+          <div class="mini-copy">Записывай важное, выбирай следующий шаг и не забывай про паузы.</div>
         </div>
         <button class="profile-row" id="openProfile" type="button">
-          <div class="avatar" id="sidebarAvatar">S</div>
+          <div class="avatar avatar-stack"><span id="sidebarAvatar">S</span><img id="sidebarAvatarImage" class="avatar-photo hidden" alt=""></div>
           <span class="profile-identity"><span class="profile-name" id="sidebarProfileName">Мой профиль</span><span class="profile-status" id="sidebarProfileEmail">Аккаунт не загружен</span></span>
           <span class="profile-more">⚙</span>
         </button>
@@ -102,18 +103,18 @@
     <main class="main-content" id="overview">
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" type="button" aria-label="Открыть меню">☰</button>
-        <div class="breadcrumb">МОЁ ПРОСТРАНСТВО <span>/</span> ОБЗОР</div>
+        <div class="breadcrumb">МОЯ НЕДЕЛЯ <span>/</span> ОБЗОР</div>
         <div class="topbar-right">
           <div class="today-label" id="todayLabel"></div>
-          <button class="top-avatar profile-trigger" id="topProfileButton" type="button" aria-label="Открыть профиль">S</button>
+          <button class="top-avatar profile-trigger" id="topProfileButton" type="button" aria-label="Открыть профиль"><span id="topAvatarInitial">S</span><img id="topAvatarImage" class="avatar-photo hidden" alt=""></button>
         </div>
       </header>
 
       <section class="welcome-row">
         <div>
-          <div class="eyebrow"><span class="eyebrow-dot"></span> ТВОЙ ЛИЧНЫЙ УЧЕБНЫЙ ПОМОЩНИК</div>
-          <h1>Учись спокойно.<br><span>Успевай больше.</span></h1>
-          <p class="welcome-copy">Все задания, расписание и дедлайны синхронизируются с твоим аккаунтом. ИИ-помощники доступны после входа.</p>
+          <div class="eyebrow"><span class="eyebrow-dot"></span> ПЛАН НА НЕДЕЛЮ</div>
+          <h1>Разложим дела<br><span>по полочкам.</span></h1>
+          <p class="welcome-copy">Задачи, занятия и общие планы — в одном месте, без лишней суеты.</p>
         </div>
         <div class="date-card" aria-label="Сегодняшняя дата">
           <div class="date-card-label">СЕГОДНЯ</div>
@@ -240,7 +241,7 @@
               <input id="schedulePdfFile" type="file" accept=".pdf,application/pdf" hidden>
             </div>
           </div>
-          <p class="schedule-description">Загрузи календарь ICS или PDF с текстовым слоем. StudyFlow распознаёт дни, время и предметы в многоколонном расписании. Сканированные страницы без текстового слоя пока не поддерживаются.</p>
+          <p class="schedule-description">Добавь календарь или загрузи школьное расписание. Дни и занятия будут разложены по отдельным карточкам.</p>
           <div class="schedule-list" id="scheduleList">
             <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Можно загрузить файл календаря или посмотреть пример.</small></div></div>
           </div>
@@ -302,6 +303,51 @@
         </section>
       </div>
 
+      <section class="panel community-panel" id="community">
+        <div class="panel-heading">
+          <div><div class="section-kicker">УЧИТЬСЯ ВМЕСТЕ</div><h2>Друзья и общие дела</h2></div>
+          <span class="community-private-note">Только по коду приглашения</span>
+        </div>
+        <p class="schedule-description">Добавляй только знакомых людей. Общие задачи видны только тебе и выбранному другу; личные задачи и расписание остаются закрытыми.</p>
+        <div class="community-grid">
+          <section class="community-card">
+            <div class="community-card-heading">ТВОЙ КОД ДРУГА</div>
+            <div class="friend-code-row"><code id="myFriendCode">Загружаю…</code><button class="text-button" id="copyFriendCode" type="button">Скопировать</button></div>
+            <p class="community-help">Отправь этот код человеку, которого знаешь. Не публикуй его в открытом доступе.</p>
+            <form class="friend-add-form" id="addFriendForm">
+              <label for="friendCodeInput">Код друга</label>
+              <div><input id="friendCodeInput" type="text" maxlength="10" inputmode="latin" autocomplete="off" placeholder="Например, A1B2C3D4E5" required><button class="button button-primary" type="submit">Добавить</button></div>
+            </form>
+            <p class="community-status" id="friendStatus" aria-live="polite"></p>
+          </section>
+          <section class="community-card">
+            <div class="community-card-heading">ЗАПРОСЫ</div>
+            <div class="friend-request-list" id="friendRequests"><p class="community-empty">Пока нет новых запросов.</p></div>
+            <div class="community-card-heading friends-heading">МОИ ДРУЗЬЯ</div>
+            <div class="friends-list" id="friendsList"><p class="community-empty">Здесь появятся люди, с которыми ты подружишься.</p></div>
+          </section>
+        </div>
+        <section class="shared-tasks-area">
+          <div class="community-card-heading">ОБЩИЕ ЗАДАЧИ</div>
+          <form class="shared-task-form" id="sharedTaskForm">
+            <label>Что нужно сделать
+              <input id="sharedTaskTitle" type="text" maxlength="120" placeholder="Например, подготовить презентацию" required>
+            </label>
+            <label>Предмет
+              <input id="sharedTaskSubject" type="text" maxlength="60" placeholder="Например, история">
+            </label>
+            <label>Срок
+              <input id="sharedTaskDue" type="date">
+            </label>
+            <label>Вместе с
+              <select id="sharedTaskPartner" required><option value="">Сначала добавь друга</option></select>
+            </label>
+            <button class="button button-primary shared-task-submit" type="submit">＋ Создать общую задачу</button>
+          </form>
+          <div class="shared-task-list" id="sharedTaskList"><p class="community-empty">Общие задачи появятся здесь.</p></div>
+        </section>
+      </section>
+
       <section class="panel settings-panel" id="settings">
         <div class="panel-heading">
           <div><div class="section-kicker">ПОД СЕБЯ</div><h2>Настройки StudyFlow</h2></div>
@@ -318,10 +364,10 @@
           </label>
           <label class="settings-field">Акцентный цвет
             <select id="settingAccent">
-              <option value="violet">Фиолетовый</option>
-              <option value="blue">Синий</option>
-              <option value="teal">Бирюзовый</option>
-              <option value="rose">Розовый</option>
+              <option value="terracotta">Терракотовый</option>
+              <option value="forest">Хвойный</option>
+              <option value="blue">Сине-серый</option>
+              <option value="plum">Сливовый</option>
             </select>
           </label>
           <label class="settings-field">Размер текста в чате <output id="settingFontScaleValue">100%</output>
@@ -362,6 +408,18 @@
           <div><div class="section-kicker">АККАУНТ</div><h2 id="profileModalTitle">Мой профиль</h2></div>
           <button class="modal-close" id="closeProfile" type="button" aria-label="Закрыть">×</button>
         </div>
+                <div class="profile-avatar-row">
+          <div class="profile-avatar-preview" id="profileAvatarPreviewWrap">
+            <span id="profileAvatarInitial">У</span>
+            <img id="profileAvatarImage" class="hidden" alt="Аватар профиля">
+          </div>
+          <div class="profile-avatar-actions">
+            <label class="upload-button" for="avatarFile">Загрузить аватарку</label>
+            <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <button class="text-button" id="removeAvatar" type="button">Убрать фото</button>
+            <small id="avatarStatus">PNG, JPG или WebP · до 2 МБ</small>
+          </div>
+        </div>
         <form id="profileForm" class="auth-form">
           <label>Имя профиля
             <input id="profileDisplayName" type="text" minlength="1" maxlength="48" required>
@@ -369,7 +427,7 @@
           <label>Электронная почта
             <input id="profileEmail" type="email" disabled>
           </label>
-          <p class="profile-data-note" id="profileDataNote">Задачи и расписание будут синхронизироваться с этим аккаунтом.</p>
+          <p class="profile-data-note" id="profileDataNote">Твой профиль виден только тебе и принятым друзьям.</p>
           <button class="button button-primary auth-submit" type="submit">Сохранить профиль</button>
         </form>
         <section class="password-reset-panel hidden" id="newPasswordPanel">
