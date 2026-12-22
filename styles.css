@@ -2126,3 +2126,16 @@ html[data-reduce-motion="true"] .desktop-rail,html[data-reduce-motion="true"] .p
 html[data-reduce-motion="true"] .stat-card,html[data-reduce-motion="true"] .overview-shortcut,
 html[data-reduce-motion="true"] .tab-view,html[data-reduce-motion="true"] .rail-card,
 html[data-reduce-motion="true"] .nav-link{animation:none!important;transition:none!important;transform:none!important}
+
+@media(min-width:1240px) and (max-width:1349px){
+  .main-content{
+    margin-left:256px;margin-right:254px;
+    width:calc(100% - 510px);max-width:none;
+    padding-left:25px;padding-right:25px;
+  }
+  .desktop-rail{display:grid;right:16px;width:220px}
+  .rail-card{padding:13px}
+  .desktop-note-list{max-height:120px}
+  .content-grid{grid-template-columns:minmax(0,1.2fr) minmax(270px,.9fr);gap:12px}
+  .lower-grid{grid-template-columns:minmax(0,1.2fr) minmax(270px,.9fr);gap:12px}
+}
