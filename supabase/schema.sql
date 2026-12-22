@@ -90,6 +90,9 @@ create trigger on_studyflow_auth_user_created
 after insert on auth.users
 for each row execute function public.handle_new_studyflow_user();
 
+-- Keep the internal event-trigger helper unavailable through the public API.
+revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+
 create or replace function public.consume_studyflow_ai_quota()
 returns boolean language plpgsql security definer set search_path = ''
 as $$
