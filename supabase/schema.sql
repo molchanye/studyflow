@@ -14,12 +14,12 @@ create table if not exists public.studyflow_workspaces (
   schedule_events jsonb not null default '[]'::jsonb check (jsonb_typeof(schedule_events) = 'array'),
   pdf_schedule jsonb,
   chat_history jsonb not null default '{}'::jsonb check (jsonb_typeof(chat_history) = 'object'),
-  preferences jsonb not null default '{"theme":"dark","accent":"violet","fontScale":1,"density":"comfortable","focusMinutes":25,"breakMinutes":5,"reduceMotion":false}'::jsonb check (jsonb_typeof(preferences) = 'object'),
+  preferences jsonb not null default '{"theme":"light","accent":"terracotta","fontScale":1,"density":"comfortable","focusMinutes":25,"breakMinutes":5,"reduceMotion":false}'::jsonb check (jsonb_typeof(preferences) = 'object'),
   updated_at timestamptz not null default now()
 );
 
 alter table public.studyflow_workspaces
-  add column if not exists preferences jsonb not null default '{"theme":"dark","accent":"violet","fontScale":1,"density":"comfortable","focusMinutes":25,"breakMinutes":5,"reduceMotion":false}'::jsonb;
+  add column if not exists preferences jsonb not null default '{"theme":"light","accent":"terracotta","fontScale":1,"density":"comfortable","focusMinutes":25,"breakMinutes":5,"reduceMotion":false}'::jsonb;
 
 create table if not exists public.studyflow_ai_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
