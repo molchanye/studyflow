@@ -53,6 +53,7 @@ let workspaceSaveTimer = null;
 let workspaceActivation = null;
 let workspaceActivationUserId = null;
 let socialFriends = [];
+let sharedTasks = [];
 let socialRelationships = [];
 let socialRefreshing = false;
 let socialRefreshQueued = false;
@@ -624,6 +625,7 @@ async function activateUser(user) {
   workspaceActivation = (async () => {
     cloudReady = false;
     currentUser = user;
+    sharedTasks = [];
     focusCount = Number(localStorage.getItem(`studyflow.focus.${user.id}.${localDate()}`) || 0);
     try {
       let { data: profile, error: profileError } = await supabaseClient
@@ -689,7 +691,7 @@ function deactivateUser() {
   currentUser = null;
   currentProfile = null;
   focusCount=0;
-  socialFriends=[];socialRelationships=[];
+  socialFriends=[];sharedTasks=[];socialRelationships=[];
   resetFriendMessenger('Войди, чтобы отправлять сообщения друзьям.');
   notebookLoadToken++;notebookImageLoadToken++;notebookPages=[{text:'',drawing:''}];notebookPageIndex=0;renderNotebookPage();
   resetDesktopNotes();
@@ -742,9 +744,14 @@ async function appendPersonRow(container,profile,subtitle,actions=[]){
   container.appendChild(row);
 }
 function renderSharedTasks(rows){
+  sharedTasks=Array.isArray(rows)?rows:[];
   const list=$('#sharedTaskList');list.innerHTML='';
-  if(!rows.length){list.innerHTML='<p class="community-empty">Пока нет общих задач. Выбери друга и создай первую.</p>';return;}
-  rows.forEach(task=>{
+  if(!sharedTasks.length){
+    list.innerHTML='<p class="community-empty">Пока нет общих задач. Выбери друга и создай первую.</p>';
+    renderSchedule(scheduleEvents);
+    return;
+  }
+  sharedTasks.forEach(task=>{
     const row=document.createElement('article');
     row.className='shared-task-item'+(task.is_done?' completed':'');
     const check=document.createElement('input');check.type='checkbox';check.checked=Boolean(task.is_done);
@@ -763,6 +770,7 @@ function renderSharedTasks(rows){
     }
     list.appendChild(row);
   });
+  renderSchedule(scheduleEvents);
 }
 function renderFriendSelect(){
   const select=$('#sharedTaskPartner'),previous=select.value;
@@ -1377,6 +1385,7 @@ function renderTasks() {
   document.querySelectorAll('[data-task-filter]').forEach(button => button.classList.toggle('active', button.dataset.taskFilter === taskFilter));
   $('#taskFooter').textContent = `${active.length} активных · синхронизация аккаунта`;
   if(typeof renderDesktopDeadlines==='function')renderDesktopDeadlines();
+  if(typeof renderSchedule==='function')renderSchedule(scheduleEvents);
 }
 function openTaskForm(task = null) {
   editingTaskId = task ? task.id : null;
@@ -1501,12 +1510,23 @@ function bindPreferenceControls(){
 function renderSchedule(events,dayHeaders=null) {
   const list=$('#scheduleList');list.innerHTML='';
   const headers=Array.isArray(dayHeaders)?dayHeaders:(pdfScheduleData?.days||[]);
+  const personalTaskEvents=tasks.filter(task=>/^\\d{4}-\\d{2}-\\d{2}$/.test(task.due||'')).map(task=>({
+    title:task.title||'Личная задача',date:task.due,time:'Дедлайн',
+    note:(task.subject?task.subject+' · ':'')+(task.done?'Выполнено · личная':'Личная задача'),
+    kind:'personal-task',isDone:Boolean(task.done),stamp:task.due+'T23:59'
+  }));
+  const sharedTaskEvents=sharedTasks.filter(task=>/^\\d{4}-\\d{2}-\\d{2}$/.test(task.due_date||'')).map(task=>({
+    title:task.title||'Общая задача',date:task.due_date,time:'Дедлайн',
+    note:(task.subject?task.subject+' · ':'')+(task.is_done?'Выполнено · общая':'Общая задача'),
+    kind:'shared-task',isDone:Boolean(task.is_done),stamp:task.due_date+'T23:59'
+  }));
+  const combinedEvents=[...(Array.isArray(events)?events:[]),...personalTaskEvents,...sharedTaskEvents];
   const groups=new Map();
   headers.forEach(day=>{
     if(!day?.date)return;
     groups.set(day.date,{date:day.date,dayName:day.dayName||'',dateLabel:formatDate(day.date),events:[]});
   });
-  events.forEach(event=>{
+  combinedEvents.forEach(event=>{
     const key=event.date||'undated';
     if(!groups.has(key)){
       const dateObject=event.date?dateFromISO(event.date):null;
@@ -1521,7 +1541,7 @@ function renderSchedule(events,dayHeaders=null) {
   });
   const ordered=[...groups.values()].sort((a,b)=>a.date.localeCompare(b.date));
   if(!ordered.length){
-    list.innerHTML='<div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Загрузи PDF с расписанием или календарь .ics.</small></div></div>';
+    list.innerHTML='<div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Добавь задачу со сроком или загрузи PDF либо календарь .ics.</small></div></div>';
     return;
   }
   ordered.forEach(day=>{
@@ -1531,18 +1551,26 @@ function renderSchedule(events,dayHeaders=null) {
     card.appendChild(heading);
     const rows=document.createElement('div');rows.className='schedule-day-events';
     if(!day.events.length){
-      const empty=document.createElement('div');empty.className='schedule-day-empty';empty.textContent='Занятий нет';rows.appendChild(empty);
+      const empty=document.createElement('div');empty.className='schedule-day-empty';empty.textContent='Занятий и задач нет';rows.appendChild(empty);
     }
     day.events.sort((a,b)=>String(a.stamp||'').localeCompare(String(b.stamp||'')));
     day.events.forEach(event=>{
       const row=document.createElement('div');row.className='schedule-event';
+      if(event.kind){
+        row.classList.add('schedule-task-event',event.kind);
+        if(event.isDone)row.classList.add('is-complete');
+      }
       const time=document.createElement('div');time.className='event-time';time.textContent=event.time||'Весь день';
       const divider=document.createElement('div');divider.className='event-divider';
       const details=document.createElement('div');details.className='event-details';
       const name=document.createElement('div');name.className='event-name';name.textContent=event.title||'Занятие';
       details.appendChild(name);
       if(event.note){
-        const note=document.createElement('span');note.className='event-note';note.textContent=event.note;details.appendChild(note);
+        const note=document.createElement('span');note.className='event-note';
+        if(event.kind==='personal-task')note.classList.add('is-personal-task');
+        if(event.kind==='shared-task')note.classList.add('is-shared-task');
+        if(event.isDone)note.classList.add('is-complete');
+        note.textContent=event.note;details.appendChild(note);
       }
       row.append(time,divider,details);rows.appendChild(row);
     });
@@ -1936,6 +1964,32 @@ function resetDesktopNotes(){
   setDesktopNoteEditor(null);
   $('#desktopNoteStatus').textContent='Войди, чтобы открыть личные заметки';
 }
+const RAIL_COLLAPSE_STORAGE_KEY='studyflow.desktopRail.collapsed.v1';
+function bindDesktopRailCollapse(){
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(RAIL_COLLAPSE_STORAGE_KEY)||'{}')||{};}catch{saved={};}
+  const persist=()=>{
+    try{localStorage.setItem(RAIL_COLLAPSE_STORAGE_KEY,JSON.stringify(saved));}catch{}
+  };
+  document.querySelectorAll('[data-rail-card-toggle]').forEach(button=>{
+    const card=button.closest('[data-rail-card]');
+    const body=document.getElementById(button.getAttribute('aria-controls'));
+    if(!card||!body)return;
+    const key=button.dataset.railCardToggle;
+    const apply=collapsed=>{
+      card.classList.toggle('is-collapsed',collapsed);
+      body.hidden=collapsed;
+      button.setAttribute('aria-expanded',String(!collapsed));
+      button.setAttribute('aria-label',(collapsed?'Развернуть ':'Свернуть ')+(key==='notes'?'быстрые заметки':'ближайшие сроки'));
+      button.title=collapsed?'Развернуть':'Свернуть';
+    };
+    apply(Boolean(saved[key]));
+    button.addEventListener('click',()=>{
+      saved[key]=!card.classList.contains('is-collapsed');
+      apply(saved[key]);persist();
+    });
+  });
+}
 function renderDesktopDeadlines(){
   const list=$('#desktopDeadlineList');if(!list)return;
   list.innerHTML='';
@@ -2229,14 +2283,25 @@ function activateStudyFlowTab(tab,{updateHistory=true}={}){
 document.querySelectorAll('[data-tab]').forEach(link=>link.addEventListener('click',event=>{
   event.preventDefault();activateStudyFlowTab(link.dataset.tab);
 }));
-document.querySelectorAll('[data-open-tab]').forEach(button=>button.addEventListener('click',()=>activateStudyFlowTab(button.dataset.openTab)));
+document.querySelectorAll('[data-open-tab]').forEach(button=>button.addEventListener('click',()=>{
+  activateStudyFlowTab(button.dataset.openTab);
+  const formId=button.dataset.openForm;
+  if(formId==='taskForm'){openTaskForm();return;}
+  if(formId){
+    requestAnimationFrame(()=>{
+      const form=document.getElementById(formId);
+      form?.scrollIntoView({behavior:preferences.reduceMotion?'auto':'smooth',block:'center'});
+      form?.querySelector('input,select')?.focus({preventScroll:true});
+    });
+  }
+}));
 window.addEventListener('popstate',()=>{
   const requested=window.location.hash.slice(1);
   activateStudyFlowTab(STUDYFLOW_TABS.has(requested)?requested:'overview',{updateHistory:false});
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();
 renderEmbeddedAgentHistory('deadline','deadlineHelperThread');
 renderEmbeddedAgentHistory('planner','plannerHelperThread');
 renderEmbeddedAgentHistory('focus','focusHelperThread');
