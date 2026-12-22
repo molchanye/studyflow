@@ -116,10 +116,29 @@
             </div>
             <div class="form-actions">
               <button class="button button-quiet" id="cancelTask" type="button">Отмена</button>
-              <button class="button button-primary" type="submit">Сохранить задачу</button>
+              <button class="button button-primary" id="saveTaskButton" type="submit">Сохранить задачу</button>
             </div>
           </form>
 
+          <div class="task-toolbar">
+            <input id="taskSearch" type="search" placeholder="Поиск по задачам и предметам…" aria-label="Поиск задач">
+            <div class="task-filter-group" id="taskFilters" aria-label="Фильтр задач">
+              <button type="button" class="task-filter active" data-task-filter="all">Все</button>
+              <button type="button" class="task-filter" data-task-filter="active">Активные</button>
+              <button type="button" class="task-filter" data-task-filter="overdue">Просроченные</button>
+              <button type="button" class="task-filter" data-task-filter="done">Выполненные</button>
+            </div>
+            <div class="task-transfer">
+              <button class="text-button" id="exportTasks" type="button">↓ Экспорт</button>
+              <label class="text-button import-tasks-label" for="importTasksFile">↑ Импорт</label>
+              <input id="importTasksFile" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+          <div class="empty-state hidden" id="noTaskResults">
+            <div class="empty-icon">⌕</div>
+            <strong>Ничего не найдено</strong>
+            <span>Измени поисковый запрос или фильтр.</span>
+          </div>
           <div class="empty-state" id="emptyTasks">
             <div class="empty-icon">✧</div>
             <strong>Пока нет учебных задач</strong>
@@ -147,6 +166,7 @@
           <p class="timer-hint" id="timerHint">25 минут на одну задачу. Затем — короткий перерыв.</p>
           <div class="timer-actions">
             <button class="button button-primary" id="timerStart" type="button">Начать фокус</button>
+            <button class="button button-quiet" id="timerBreak" type="button">Перерыв 5 мин</button>
             <button class="button button-quiet" id="timerReset" type="button">Сбросить</button>
           </div>
           <div class="focus-foot"><span>✦ Один шаг за раз</span><span id="focusSessions">0 сессий сегодня</span></div>
@@ -167,6 +187,7 @@
           <div class="schedule-actions">
             <button class="text-button" id="demoSchedule" type="button">Показать пример расписания</button>
             <span id="scheduleStatus">Ожидает загрузки календаря</span>
+            <button class="text-button" id="clearSchedule" type="button">Очистить</button>
           </div>
         </section>
 
@@ -193,17 +214,22 @@
           <div class="agent-chat">
             <div class="chat-top">
               <span class="chat-online"></span><span id="chatAgentName">Репетитор на связи</span>
-              <span class="demo-mode" id="aiMode">ДЕМО-РЕЖИМ</span>
+              <span class="demo-mode" id="aiMode">ПРОВЕРКА WEBGPU</span>
               <button class="load-ai-button" id="loadAI" type="button">Загрузить ИИ на этом устройстве</button>
             </div>
             <div class="chat-messages" id="chatMessages" aria-live="polite">
               <div class="assistant-bubble">Привет! Какую тему разберём? Напиши вопрос, и я помогу начать.</div>
             </div>
+            <div class="quick-prompts" aria-label="Быстрые запросы">
+              <button type="button" data-prompt="Составь реалистичный план на сегодня на основе моих активных задач и расписания.">План на день</button>
+              <button type="button" data-prompt="Помоги разобраться с темой по шагам и приведи простой пример.">Объяснить тему</button>
+              <button type="button" data-prompt="Проанализируй мои ближайшие дедлайны и предложи порядок действий.">Проверить дедлайны</button>
+            </div>
             <form class="chat-form" id="chatForm">
               <input id="agentMessage" type="text" maxlength="1500" placeholder="Напиши свой вопрос..." autocomplete="off" aria-label="Сообщение помощнику">
               <button type="submit" aria-label="Отправить сообщение">↑</button>
             </form>
-            <div class="chat-disclaimer">Локальный ИИ работает на совместимых устройствах с WebGPU. В демонстрационном режиме показываются примеры подсказок.</div>
+            <div class="chat-disclaimer" id="aiHint">Проверяю поддержку WebGPU… Если она доступна, можно загрузить бесплатную локальную модель. Без WebGPU чат останется в демонстрационном режиме.</div>
           </div>
         </section>
       </div>
