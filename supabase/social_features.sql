@@ -6,11 +6,11 @@ alter table public.profiles
   add column if not exists friend_code text;
 
 update public.profiles
-set friend_code = upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10))
-where friend_code is null or btrim(friend_code) = '';
+set friend_code = upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12))
+where friend_code is null or char_length(friend_code) <> 12;
 
 alter table public.profiles
-  alter column friend_code set default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
+  alter column friend_code set default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12)),
   alter column friend_code set not null;
 
 create unique index if not exists profiles_friend_code_uidx
