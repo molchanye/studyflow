@@ -803,162 +803,95 @@ function setAIStatus(text) {
   const status = $('#aiMode');
   if (status) status.textContent = text;
 }
-async function checkWebGPU() {
-  if (!('gpu' in navigator)) {
-    setAIStatus('WEBGPU НЕТ');
-    const hint = $('#aiHint');
-    if (hint) hint.textContent = 'На этом браузере нет WebGPU. Задачи и планировщик работают, но локальная генерация ИИ на этом устройстве недоступна.';
-    return false;
-  }
-  try {
-    const adapter = await navigator.gpu.requestAdapter();
-    if (!adapter) throw new Error('Браузер не нашёл совместимый графический адаптер');
-    setAIStatus('ГОТОВ К ЗАГРУЗКЕ');
-    const hint = $('#aiHint');
-    if (hint) hint.textContent = 'WebGPU обнаружен. Нажми «Загрузить ИИ», чтобы один раз скачать модель (около 945 МБ). После загрузки ответы будут генерироваться на этом устройстве.';
-    return true;
-  } catch (error) {
-    setAIStatus('АДАПТЕР НЕ НАЙДЕН');
-    const hint = $('#aiHint');
-    if (hint) hint.textContent = 'WebGPU обнаружен, но графический адаптер недоступен. Попробуй обновить браузер или открыть сайт на компьютере.';
-    return false;
-  }
-}
-async function loadLocalAI() {
-  if (localEngine) {
-    showToast('Локальный ИИ уже загружен');
-    return localEngine;
-  }
-  if (localEngineLoading) return localEngineLoading;
-  if (!window.isSecureContext) {
-    setAIStatus('НУЖЕН HTTPS');
-    showToast('Открой сайт по защищённому адресу HTTPS.');
-    return null;
-  }
-  if (!('gpu' in navigator)) {
-    setAIStatus('WEBGPU НЕТ');
-    showToast('Этот браузер не поддерживает WebGPU. Попробуй актуальный Chrome или Edge на компьютере.');
-    return null;
-  }
-  const button = $('#loadAI');
-  button.disabled = true;
-  button.textContent = 'Проверка устройства…';
-  setAIStatus('ПРОВЕРКА WEBGPU');
-  localEngineLoading = (async () => {
-    try {
-      const adapter = await navigator.gpu.requestAdapter();
-      if (!adapter) throw new Error('Не найден WebGPU-адаптер. Обнови браузер или попробуй другое устройство.');
-      button.textContent = 'Подготовка локальной модели…';
-      const webllm = await import(WEBLLM_MODULE_URL);
-      if (typeof webllm.CreateMLCEngine !== 'function') throw new Error('Библиотека WebLLM загрузилась некорректно. Обнови страницу и попробуй снова.');
-      const engine = await webllm.CreateMLCEngine(LOCAL_MODEL_ID, {
-        initProgressCallback: (progress) => {
-          const percent = Number.isFinite(progress?.progress)
-            ? Math.max(0, Math.min(100, Math.round(progress.progress * 100)))
-            : 0;
-          setAIStatus(`ЗАГРУЗКА ${percent}%`);
-          button.textContent = progress?.text
-            ? `Загрузка… ${percent}%`
-            : `Загрузка модели… ${percent}%`;
-        }
-      });
-      localEngine = engine;
-      setAIStatus('ЛОКАЛЬНЫЙ ИИ ГОТОВ');
-      button.textContent = 'ИИ загружен ✓';
-      button.disabled = true;
-      const hint = $('#aiHint');
-      if (hint) hint.textContent = 'Локальная модель готова. Сообщения обрабатываются на этом устройстве и не отправляются в облачный ИИ.';
-      showToast('ИИ загружен. Теперь помощники отвечают настоящей моделью.');
-      return localEngine;
-    } catch (error) {
-      console.error('WebLLM initialization failed:', error);
-      setAIStatus('ОШИБКА ЗАГРУЗКИ');
-      button.disabled = false;
-      button.textContent = 'Повторить загрузку ИИ';
-      const hint = $('#aiHint');
-      if (hint) hint.textContent = `Не удалось загрузить модель: ${error?.message || 'неизвестная ошибка'}. Проверь интернет, WebGPU и свободную память устройства.`;
-      showToast('Не удалось загрузить ИИ. Подробность указана под чатом.');
-      return null;
-    } finally {
-      localEngineLoading = null;
-    }
-  })();
-  return localEngineLoading;
-}
-$('#loadAI').addEventListener('click', loadLocalAI);
 function appendBubble(text, type) {
   const bubble = document.createElement('div'); bubble.className = type === 'user' ? 'user-bubble' : 'assistant-bubble'; bubble.textContent = text;
   const messages = $('#chatMessages'); messages.appendChild(bubble); messages.scrollTop = messages.scrollHeight;
 }
-async function askAgent(message, agentKey, onUpdate = () => {}) {
-  if (!localEngine) throw new Error('Локальная ИИ-модель ещё не загружена. Сначала нажми «Загрузить ИИ на этом устройстве».');
-  const agent = AGENTS[agentKey];
-  const tasksContext = tasks.filter(task => !task.done).slice(0,12).map(({title,subject,due,priority}) => ({title,subject,due,priority}));
-  const scheduleContext = scheduleEvents.slice(0,10).map(({title,date,time}) => ({title,date,time}));
-  const pdfContext = pdfScheduleData?.text ? pdfScheduleData.text.slice(0,3200) : 'PDF-расписание не загружено.';
-  const history = chatHistory[agentKey].slice(-8);
+async function askAgent(message, agentKey) {
+  if (!supabaseClient || !currentUser || !cloudReady) {
+    throw new Error('Войди в аккаунт, чтобы пользоваться ИИ StudyFlow.');
+  }
+  if (!AI_WORKER_URL || AI_WORKER_URL.includes('YOUR-WORKER')) {
+    throw new Error('Серверный ИИ ещё не настроен. Администратор должен развернуть Cloudflare Worker и заполнить config.js.');
+  }
+  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+  if (sessionError) throw sessionError;
+  const session = sessionData?.session;
+  if (!session?.access_token) throw new Error('Сессия истекла. Войди в аккаунт ещё раз.');
+
+  const tasksContext = tasks.filter(task => !task.done).slice(0,10)
+    .map(({title,subject,due,priority}) => ({title,subject,due,priority}));
+  const scheduleContext = scheduleEvents.slice(0,16).map(({title,date,time}) => ({title,date,time}));
   const messages = [
-    { role: 'system', content: `${agent.prompt}\n\nОтвечай на русском языке, ясно и по делу. Не выдумывай факты. Учитывай учебные задачи и расписание ученика, если они относятся к вопросу. Если ученик просит составить план, используй конкретные сроки и оставляй время на отдых.\nАктивные учебные задачи: ${tasksContext.length ? JSON.stringify(tasksContext) : 'Нет активных задач.'}\nСобытия календаря ICS: ${scheduleContext.length ? JSON.stringify(scheduleContext) : 'Не загружено.'}\nТекст школьного расписания из PDF (может содержать таблицу; не выдумывай неразборчивые строки): ${pdfContext}` },
-    ...history,
+    ...chatHistory[agentKey].slice(-8),
     { role: 'user', content: message }
   ];
-  try {
-    setAIStatus('ИИ ДУМАЕТ…');
-    const stream = await localEngine.chat.completions.create({
+  const response = await fetch(AI_WORKER_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + session.access_token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      agent: agentKey,
       messages,
-      temperature: 0.65,
-      max_tokens: 420,
-      stream: true
-    });
-    let answer = '';
-    for await (const chunk of stream) {
-      const token = chunk.choices?.[0]?.delta?.content || '';
-      if (token) {
-        answer += token;
-        onUpdate(answer);
-      }
-    }
-    if (!answer.trim()) throw new Error('Модель вернула пустой ответ');
-    chatHistory[agentKey].push({ role: 'user', content: message }, { role: 'assistant', content: answer.trim() });
-    if (chatHistory[agentKey].length > 12) chatHistory[agentKey] = chatHistory[agentKey].slice(-12);
-    saveChatHistory();
-    setAIStatus('ЛОКАЛЬНЫЙ ИИ ГОТОВ');
-    return answer.trim();
-  } catch (error) {
-    console.error('Local inference failed:', error);
-    setAIStatus('ОШИБКА ОТВЕТА');
-    return `Не удалось получить ответ от модели: ${error?.message || 'неизвестная ошибка'}. Попробуй отправить сообщение ещё раз.`;
+      tasks: tasksContext,
+      schedule: scheduleContext,
+      pdfScheduleText: pdfScheduleData?.text ? pdfScheduleData.text.slice(0,3200) : ''
+    })
+  });
+  let result = {};
+  try { result = await response.json(); } catch { /* use generic status below */ }
+  if (!response.ok) {
+    const error = new Error(result.error || ('Сервер ИИ вернул ошибку: ' + response.status));
+    error.status = response.status;
+    throw error;
   }
+  if (typeof result.reply !== 'string' || !result.reply.trim()) {
+    throw new Error('Сервер ИИ не вернул текстовый ответ.');
+  }
+  chatHistory[agentKey].push(
+    { role: 'user', content: message },
+    { role: 'assistant', content: result.reply.trim() }
+  );
+  if (chatHistory[agentKey].length > 12) {
+    chatHistory[agentKey] = chatHistory[agentKey].slice(-12);
+  }
+  saveChatHistory();
+  setAIStatus('СЕРВЕРНЫЙ ИИ ГОТОВ');
+  return result.reply.trim();
 }
 $('#chatForm').addEventListener('submit', async event => {
   event.preventDefault();
   const input = $('#agentMessage');
   const message = input.value.trim();
   if (!message) return;
+
   const agentKey = selectedAgent;
   appendBubble(message, 'user');
   input.value = '';
   const pending = document.createElement('div');
   pending.className = 'assistant-bubble';
+  pending.textContent = 'Отправляю запрос на сервер StudyFlow AI…';
   $('#chatMessages').appendChild(pending);
-  if (!localEngine) {
-    pending.textContent = 'Настоящий ИИ ещё не загружен. Сначала нажми «Загрузить ИИ на этом устройстве» и дождись статуса «ЛОКАЛЬНЫЙ ИИ ГОТОВ». После этого отправь вопрос ещё раз.';
-    return;
-  }
-  pending.textContent = 'Модель печатает ответ…';
   $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
+
   const sendButton = $('#chatForm').querySelector('button[type="submit"]');
   sendButton.disabled = true;
   input.disabled = true;
-  const answer = await askAgent(message, agentKey, text => {
-    pending.textContent = text;
+  try {
+    const answer = await askAgent(message, agentKey);
+    pending.textContent = answer;
+  } catch (error) {
+    console.error('StudyFlow website AI failed:', error);
+    pending.textContent = error.message || 'Не удалось получить ответ от ИИ.';
+    setAIStatus(error.status === 429 ? 'ДНЕВНОЙ ЛИМИТ' : 'ОШИБКА ИИ');
+  } finally {
+    sendButton.disabled = false;
+    input.disabled = false;
+    input.focus();
     $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
-  });
-  pending.textContent = answer;
-  sendButton.disabled = false;
-  input.disabled = false;
-  input.focus();
-  $('#chatMessages').scrollTop = $('#chatMessages').scrollHeight;
+  }
 });
 document.querySelectorAll('[data-prompt]').forEach(button => {
   button.addEventListener('click', () => {
@@ -966,6 +899,7 @@ document.querySelectorAll('[data-prompt]').forEach(button => {
     $('#chatForm').requestSubmit();
   });
 });
+
 
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('click', () => {
@@ -975,4 +909,6 @@ document.querySelectorAll('.nav-link').forEach(link => link.addEventListener('cl
 $('#taskDate').min = localDate();
 updateDate(); renderTasks(); renderSchedule(scheduleEvents); renderPdfSchedulePreview(); updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
-checkWebGPU();
+showAuthView('login');
+showLoggedOutScreen();
+initializeAuth();
