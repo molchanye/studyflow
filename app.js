@@ -66,6 +66,7 @@ let notebookTool = 'pen';
 let notebookDrawing = false;
 let notebookSaveTimer = null;
 let notebookImageLoadToken = 0;
+let notebookLoadToken = 0;
 let cloudSyncWarningShown = false;
 const CONFIG = window.STUDYFLOW_CONFIG || {};
 const AI_WORKER_URL = String(CONFIG.AI_WORKER_URL || '').trim();
@@ -685,7 +686,7 @@ function deactivateUser() {
   focusCount=0;
   socialFriends=[];socialRelationships=[];
   resetFriendMessenger('Войди, чтобы отправлять сообщения друзьям.');
-  notebookImageLoadToken++;notebookPages=[{text:'',drawing:''}];notebookPageIndex=0;renderNotebookPage();
+  notebookLoadToken++;notebookImageLoadToken++;notebookPages=[{text:'',drawing:''}];notebookPageIndex=0;renderNotebookPage();
   void renderMessengerContacts();
   $('#myFriendCode').textContent='—';
   $('#friendRequests').innerHTML='<p class="community-empty">Войди, чтобы увидеть запросы.</p>';
@@ -1768,11 +1769,11 @@ function normalizeNotebookPages(value){
   return clean.length?clean:[{text:'',drawing:''}];
 }
 async function loadNotebookPages(){
-  const loadToken=notebookImageLoadToken+1;
-  notebookImageLoadToken=loadToken;
+  const loadToken=++notebookLoadToken;
+  const loadKey=notebookStorageKey();
   try{
-    const saved=await storeCustomizationAsset(notebookStorageKey(),null,'readonly');
-    if(loadToken!==notebookImageLoadToken)return;
+    const saved=await storeCustomizationAsset(loadKey,null,'readonly');
+    if(loadToken!==notebookLoadToken)return;
     notebookPages=normalizeNotebookPages(saved);
   }catch(error){
     console.warn('StudyFlow notebook could not load:',error);
