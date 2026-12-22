@@ -83,14 +83,6 @@ export default {
     catch { return json({ error: "Could not verify the session." }, 502, origin, allowedOrigin); }
     if (!user?.id) return json({ error: "Please sign in again." }, 401, origin, allowedOrigin);
 
-    let quotaAllowed;
-    try { quotaAllowed = await consumeQuota(request, env); }
-    catch (error) {
-      console.error("StudyFlow quota error:", error.message);
-      return json({ error: "AI usage limit could not be checked. Try again later." }, 503, origin, allowedOrigin);
-    }
-    if (quotaAllowed !== true) return json({ error: "На сегодня исчерпан лимит: 10 запросов ИИ на аккаунт. Попробуй завтра." }, 429, origin, allowedOrigin);
-
     const rawMessages = Array.isArray(body.messages) ? body.messages.slice(-8) : [];
     const messages = rawMessages
       .filter(item => item && ["user", "assistant"].includes(item.role))
@@ -99,6 +91,14 @@ export default {
     if (!messages.length || messages[messages.length - 1].role !== "user") {
       return json({ error: "Write a message before sending." }, 400, origin, allowedOrigin);
     }
+
+    let quotaAllowed;
+    try { quotaAllowed = await consumeQuota(request, env); }
+    catch (error) {
+      console.error("StudyFlow quota error:", error.message);
+      return json({ error: "AI usage limit could not be checked. Try again later." }, 503, origin, allowedOrigin);
+    }
+    if (quotaAllowed !== true) return json({ error: "На сегодня исчерпан лимит: 10 запросов ИИ на аккаунт. Попробуй завтра." }, 429, origin, allowedOrigin);
 
     const tasks = cleanList(body.tasks, 10, 160);
     const schedule = cleanList(body.schedule, 16, 160);
