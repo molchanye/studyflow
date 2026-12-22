@@ -2098,7 +2098,11 @@ window.addEventListener('popstate',()=>{
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();applyPreferencesUI();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();
+renderEmbeddedAgentHistory('deadline','deadlineHelperThread');
+renderEmbeddedAgentHistory('planner','plannerHelperThread');
+renderEmbeddedAgentHistory('focus','focusHelperThread');
+applyPreferencesUI();
 updateDate();renderTasks();renderSchedule(scheduleEvents);updateTimer();
 $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
 const initialRequestedTab=window.location.hash.slice(1);
