@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261222-14">
+  <link rel="stylesheet" href="./styles.css?v=20261222-15">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261222-14" defer></script>
+  <script src="./app.js?v=20261222-15" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -111,6 +111,36 @@
           <button class="top-avatar profile-trigger" id="topProfileButton" type="button" aria-label="Открыть профиль"><span id="topAvatarInitial">S</span><img id="topAvatarImage" class="avatar-photo hidden" alt=""></button>
         </div>
       </header>
+
+      <aside class="desktop-rail" id="desktopRail" aria-label="Быстрая панель">
+        <section class="rail-card notes-rail-card">
+          <div class="rail-card-heading">
+            <div><div class="section-kicker">НА ПОЛЯХ</div><h2>Быстрые заметки</h2></div>
+            <span class="rail-note-count" id="desktopNoteCount">0</span>
+          </div>
+          <p class="rail-description">Короткие мысли и напоминания. Они сохраняются только в этом браузере.</p>
+          <div class="desktop-note-list" id="desktopNoteList"><p class="rail-empty">Пока заметок нет.</p></div>
+          <form class="desktop-note-editor" id="desktopNoteForm">
+            <input id="desktopNoteTitle" type="text" maxlength="64" placeholder="Заголовок заметки" aria-label="Заголовок заметки">
+            <textarea id="desktopNoteBody" rows="4" maxlength="2400" placeholder="Запиши важную мысль..." aria-label="Текст заметки"></textarea>
+            <div class="desktop-note-actions">
+              <button class="rail-note-new" id="desktopNoteNew" type="button">＋ Новая</button>
+              <button class="rail-note-save" id="desktopNoteSave" type="submit">Сохранить</button>
+              <button class="rail-note-delete" id="desktopNoteDelete" type="button" disabled aria-label="Удалить заметку">×</button>
+            </div>
+          </form>
+          <div class="rail-storage-label" id="desktopNoteStatus" role="status" aria-live="polite">Локальное сохранение</div>
+        </section>
+        <section class="rail-card deadlines-rail-card">
+          <div class="rail-card-heading">
+            <div><div class="section-kicker">НЕ ЗАБЫТЬ</div><h2>Ближайшие сроки</h2></div>
+            <span class="rail-deadline-icon">◷</span>
+          </div>
+          <div class="rail-deadline-list" id="desktopDeadlineList"><p class="rail-empty">Добавь задачу со сроком — она появится здесь.</p></div>
+          <button class="rail-open-tasks" type="button" data-open-tab="tasks">Открыть все задачи <span>→</span></button>
+        </section>
+        <div class="rail-footnote"><span>✦</span> Маленькие шаги складываются в результат.</div>
+      </aside>
 
       <section class="tab-view" id="overview" data-tab-view="overview">
       <section class="welcome-row">
