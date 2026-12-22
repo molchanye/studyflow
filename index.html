@@ -175,15 +175,26 @@
 
       <div class="content-grid lower-grid">
         <section class="panel" id="schedule">
-          <div class="panel-heading">
+          <div class="panel-heading schedule-heading">
             <div><div class="section-kicker">ТВОИ ЗАНЯТИЯ</div><h2>Расписание</h2></div>
-            <label class="upload-button" for="scheduleFile">↑ Загрузить .ics</label>
-            <input id="scheduleFile" type="file" accept=".ics,text/calendar" hidden>
+            <div class="schedule-upload-actions">
+              <label class="upload-button" for="scheduleFile">↑ Загрузить .ics</label>
+              <label class="upload-button pdf-upload-button" for="schedulePdfFile">↑ Загрузить PDF</label>
+              <input id="scheduleFile" type="file" accept=".ics,text/calendar" hidden>
+              <input id="schedulePdfFile" type="file" accept=".pdf,application/pdf" hidden>
+            </div>
           </div>
-          <p class="schedule-description">Импортируй календарь в формате ICS или посмотри пример расписания.</p>
+          <p class="schedule-description">Загрузи календарь ICS или школьное расписание в PDF. Текст PDF будет сохранён и доступен ИИ-помощникам.</p>
           <div class="schedule-list" id="scheduleList">
             <div class="schedule-empty"><span>▦</span><div><strong>Расписание пока пустое</strong><small>Можно загрузить файл календаря или посмотреть пример.</small></div></div>
           </div>
+          <section class="pdf-schedule-preview hidden" id="pdfSchedulePreview" aria-live="polite">
+            <div class="pdf-preview-heading">
+              <div><strong id="pdfScheduleName">Расписание из PDF</strong><small id="pdfScheduleMeta">Текст будет использоваться ИИ-помощниками</small></div>
+              <button class="text-button" id="clearPdfSchedule" type="button">Удалить PDF</button>
+            </div>
+            <pre id="pdfScheduleText"></pre>
+          </section>
           <div class="schedule-actions">
             <button class="text-button" id="demoSchedule" type="button">Показать пример расписания</button>
             <span id="scheduleStatus">Ожидает загрузки календаря</span>
