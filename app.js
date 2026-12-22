@@ -369,8 +369,7 @@ async function extractTextFromPdf(file,onProgress=()=>{}) {
   };
   const pdf=await loadingTask.promise;
   if(pdf.numPages>30){throw new Error('В файле больше 30 страниц. Выбери только страницы с расписанием.');}
-  try{
-    const pageLines=[],allEvents=[],allDays=[];
+  const pageLines=[],allEvents=[],allDays=[];
     let totalTextItems=0,totalTimeItems=0,totalHeaders=0;
     for(let pageNumber=1;pageNumber<=pdf.numPages;pageNumber++){
       const page=await pdf.getPage(pageNumber);
@@ -395,8 +394,7 @@ async function extractTextFromPdf(file,onProgress=()=>{}) {
     if(!uniqueEvents.length){
       throw new Error('Текст PDF извлечён ('+totalTextItems+' фрагментов, '+totalTimeItems+' интервалов времени, '+totalHeaders+' заголовков дней), но занятия не сопоставлены. Проверь, что в документе дни и время расположены в колонках.');
     }
-    return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays,textItems:totalTextItems};
-  }
+  return {text:text.slice(0,14000),pages:pdf.numPages,events:uniqueEvents,days:uniqueDays,textItems:totalTextItems};
 }
 function loadChatHistory() {
   const empty = { tutor: [], planner: [], deadline: [], focus: [] };
