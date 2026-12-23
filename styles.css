@@ -2189,3 +2189,36 @@ html[data-theme="dark"] .rail-card-toggle{background:#1b2638;border-color:#35445
 .notebook-text-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 0}.notebook-text-tools .notebook-size-label{margin-left:auto}
 .notebook-calculator-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.notebook-calculator-grid button{height:36px;font-size:11px}
 @media(max-width:640px){.chat-top{flex-wrap:wrap}.notebook-text-tools .notebook-size-label{margin-left:0}.notebook-calculator{max-height:80%;overflow:auto}}
+
+/* Expanded tutor chat: enlarge only the chat interface, not the whole page */
+.agent-chat.tutor-expanded{
+  position:fixed!important;inset:18px!important;z-index:10000!important;
+  width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;
+  margin:0!important;border-radius:22px!important;display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;box-shadow:0 24px 90px rgba(8,14,30,.42)!important;
+  background:var(--panel,#fff)!important;
+}
+.agent-chat.tutor-expanded::before{
+  content:"";position:fixed;inset:0;z-index:-1;background:rgba(9,15,29,.72);
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+.agent-chat.tutor-expanded .chat-top{flex:0 0 auto;padding:16px 20px;gap:12px;flex-wrap:wrap;font-size:14px}
+.agent-chat.tutor-expanded .chat-messages{
+  flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;
+  padding:clamp(20px,4vw,56px)!important;gap:18px;overflow-y:auto!important;
+}
+.agent-chat.tutor-expanded .assistant-bubble,.agent-chat.tutor-expanded .user-bubble{
+  max-width:min(1000px,86%)!important;font-size:clamp(15px,1.25vw,19px)!important;
+  line-height:1.75!important;padding:16px 21px!important;
+}
+.agent-chat.tutor-expanded .chat-form{flex:0 0 auto;padding:14px 18px;gap:12px}
+.agent-chat.tutor-expanded .chat-form input{font-size:17px;padding:15px 18px}
+.agent-chat.tutor-expanded .chat-form button{width:50px;height:50px;font-size:24px}
+.agent-chat.tutor-expanded .chat-voice-controls,.agent-chat.tutor-expanded .chat-disclaimer{flex:0 0 auto;padding:10px 18px;font-size:12px}
+@media(max-width:640px){
+ .agent-chat.tutor-expanded{inset:6px!important;border-radius:14px!important}
+ .agent-chat.tutor-expanded .chat-top{padding:10px;gap:7px}
+ .agent-chat.tutor-expanded .chat-messages{padding:12px!important}
+ .agent-chat.tutor-expanded .assistant-bubble,.agent-chat.tutor-expanded .user-bubble{max-width:95%!important;font-size:14px!important}
+ .agent-chat.tutor-expanded .chat-form{padding:8px}
+}
