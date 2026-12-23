@@ -65,6 +65,8 @@ let notebookPageIndex = 0;
 let notebookMode = 'draw';
 let notebookTool = 'pen';
 let notebookDrawing = false;
+let notebookUndoStack = [];
+let tutorVoiceEnabled = localStorage.getItem('studyflow-tutor-voice') === 'true';
 let notebookSaveTimer = null;
 let notebookImageLoadToken = 0;
 let notebookLoadToken = 0;
@@ -1875,12 +1877,13 @@ function setNotebookMode(mode){
   $('#notebookCanvas').classList.toggle('hidden',notebookMode!=='draw');
   $('#notebookText').classList.toggle('hidden',notebookMode!=='text');
   $('#notebookDrawTools').classList.toggle('hidden',notebookMode!=='draw');
+  $('#notebookTextTools').classList.toggle('hidden',notebookMode!=='text');
   document.querySelectorAll('[data-notebook-mode]').forEach(button=>button.classList.toggle('active',button.dataset.notebookMode===notebookMode));
   if(notebookMode==='draw')resizeNotebookCanvas();
   else $('#notebookText').focus();
 }
 function setNotebookTool(tool){
-  notebookTool=tool==='eraser'?'eraser':'pen';
+  notebookTool=['eraser','highlighter'].includes(tool)?tool:'pen';
   document.querySelectorAll('[data-notebook-tool]').forEach(button=>button.classList.toggle('active',button.dataset.notebookTool===notebookTool));
   $('#notebookCanvas').style.cursor=notebookTool==='eraser'?'cell':'crosshair';
 }
@@ -2042,6 +2045,7 @@ function bindDesktopNotes(){
 function renderNotebookPage(){
   const page=notebookPages[notebookPageIndex]||{text:'',drawing:''};
   $('#notebookText').value=page.text;
+  $('#notebookUndo').disabled=notebookUndoStack.length===0;
   $('#notebookPageLabel').textContent='Страница '+(notebookPageIndex+1)+' из '+notebookPages.length;
   $('#notebookPrev').disabled=notebookPageIndex<=0;
   $('#notebookNext').disabled=notebookPageIndex>=notebookPages.length-1;
@@ -2062,11 +2066,13 @@ function notebookPoint(event){
 function startNotebookDrawing(event){
   if(notebookMode!=='draw'||event.button!==0)return;
   const canvas=$('#notebookCanvas'),ctx=canvas.getContext('2d'),point=notebookPoint(event);
+  notebookUndoStack.push(canvas.toDataURL('image/png'));if(notebookUndoStack.length>20)notebookUndoStack.shift();$('#notebookUndo').disabled=false;
   notebookDrawing=true;canvas.setPointerCapture(event.pointerId);
   ctx.beginPath();ctx.moveTo(point.x,point.y);
   ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.lineWidth=notebookTool==='eraser'?Math.max(14,Number($('#notebookPenSize').value)*4):Number($('#notebookPenSize').value);
+  ctx.lineWidth=notebookTool==='eraser'?Math.max(14,Number($('#notebookPenSize').value)*4):notebookTool==='highlighter'?Math.max(10,Number($('#notebookPenSize').value)*3):Number($('#notebookPenSize').value);
   ctx.strokeStyle=notebookTool==='eraser'?'#ffffff':$('#notebookPenColor').value;
+  ctx.globalAlpha=notebookTool==='highlighter'?.28:1;
   ctx.globalCompositeOperation=notebookTool==='eraser'?'destination-out':'source-over';
   ctx.lineTo(point.x+.1,point.y+.1);ctx.stroke();
 }
@@ -2079,7 +2085,7 @@ function stopNotebookDrawing(){
   if(!notebookDrawing)return;
   notebookDrawing=false;
   const ctx=$('#notebookCanvas').getContext('2d');
-  ctx.globalCompositeOperation='source-over';
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   saveNotebookCurrent();
 }
 function bindNotebook(){
@@ -2099,6 +2105,12 @@ function bindNotebook(){
   }));
   document.querySelectorAll('[data-notebook-tool]').forEach(button=>button.addEventListener('click',()=>setNotebookTool(button.dataset.notebookTool)));
   $('#notebookPenColor').addEventListener('change',saveNotebookCurrent);
+  $('#notebookGrid').addEventListener('change',()=>$('#notebookCanvas').classList.toggle('notebook-grid-on',$('#notebookGrid').checked));
+  $('#notebookGrid').dispatchEvent(new Event('change'));
+  $('#notebookUndo').addEventListener('click',()=>{const canvas=$('#notebookCanvas'),snapshot=notebookUndoStack.pop();if(!snapshot)return;const image=new Image();image.onload=()=>{const ctx=canvas.getContext('2d'),ratio=Math.min(window.devicePixelRatio||1,2);ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);ctx.drawImage(image,0,0,canvas.clientWidth,canvas.clientHeight);saveNotebookCurrent();$('#notebookUndo').disabled=!notebookUndoStack.length;};image.src=snapshot;});
+  $('#notebookTextSize').addEventListener('input',event=>{$('#notebookText').style.fontSize=event.target.value+'px';});
+  document.querySelectorAll('[data-text-insert]').forEach(button=>button.addEventListener('click',()=>{const area=$('#notebookText'),a=area.selectionStart,b=area.selectionEnd;area.setRangeText(button.dataset.textInsert,a,b,'end');area.dispatchEvent(new Event('input',{bubbles:true}));area.focus();}));
+  document.querySelectorAll('[data-text-wrap]').forEach(button=>button.addEventListener('click',()=>{const area=$('#notebookText'),a=area.selectionStart,b=area.selectionEnd,mark=button.dataset.textWrap,selected=area.value.slice(a,b);area.setRangeText(mark+selected+mark,a,b,'select');area.dispatchEvent(new Event('input',{bubbles:true}));area.focus();}));
   $('#notebookPrev').addEventListener('click',()=>changeNotebookPage(-1));
   $('#notebookNext').addEventListener('click',()=>changeNotebookPage(1));
   $('#notebookAddPage').addEventListener('click',()=>{
@@ -2145,41 +2157,37 @@ function bindNotebook(){
   renderNotebookPage();
 }
 function evaluateNotebookExpression(source){
-  const input=String(source||'').replace(/,/g,'.').replace(/\s+/g,'');
-  if(!input||input.length>120)throw new Error('Введи выражение');
-  const tokens=input.match(/(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/]/g)||[];
+  const input=String(source||'').replace(/,/g,'.').replace(/\s+/g,'').toLowerCase();
+  if(!input||input.length>160)throw new Error('Введи выражение');
+  const tokens=input.match(/(?:\d+(?:\.\d*)?|\.\d+)|[a-z]+|[()+\-*/^%!]/g)||[];
   if(tokens.join('')!==input)throw new Error('Проверь выражение');
-  let index=0;
-  function factor(){
-    const token=tokens[index++];
-    if(token==='+')return factor();
-    if(token==='-')return -factor();
-    if(token==='('){const value=expression();if(tokens[index++]!==')')throw new Error('Не хватает закрывающей скобки');return value;}
-    const value=Number(token);if(!Number.isFinite(value)||token===undefined)throw new Error('Проверь число');return value;
-  }
-  function term(){
-    let value=factor();
-    while(tokens[index]==='*'||tokens[index]==='/'){
-      const op=tokens[index++],right=factor();
-      if(op==='/'&&right===0)throw new Error('Делить на ноль нельзя');
-      value=op==='*'?value*right:value/right;
-    }
-    return value;
-  }
-  function expression(){
-    let value=term();
-    while(tokens[index]==='+'||tokens[index]==='-'){
-      const op=tokens[index++],right=term();
-      value=op==='+'?value+right:value-right;
-    }
-    return value;
-  }
-  const result=expression();
-  if(index!==tokens.length||!Number.isFinite(result))throw new Error('Проверь выражение');
-  return Number(result.toPrecision(10));
+  let index=0;const constants={pi:Math.PI,e:Math.E};
+  const funcs={sin:Math.sin,cos:Math.cos,tan:Math.tan,sqrt:Math.sqrt,abs:Math.abs,log:Math.log10,ln:Math.log,round:Math.round,floor:Math.floor,ceil:Math.ceil};
+  function primary(){const t=tokens[index++];if(t==='('){const v=expression();if(tokens[index++]!==')')throw new Error('Не хватает закрывающей скобки');return v;}if(t in constants)return constants[t];if(t in funcs){if(tokens[index++]!=='(')throw new Error('После функции нужна скобка');const a=expression();if(tokens[index++]!==')')throw new Error('Не хватает закрывающей скобки');if((t==='sqrt'&&a<0)||((t==='log'||t==='ln')&&a<=0))throw new Error('Аргумент функции вне допустимого диапазона');return funcs[t](a);}const n=Number(t);if(t===undefined||!Number.isFinite(n))throw new Error('Проверь число');return n;}
+  function unary(){if(tokens[index]==='+'){index++;return unary();}if(tokens[index]==='-'){index++;return -unary();}return primary();}
+  function postfix(){let v=unary();while(tokens[index]==='%'||tokens[index]==='!'){const op=tokens[index++];if(op==='%')v/=100;else{if(v<0||v>170||!Number.isInteger(v))throw new Error('Факториал доступен для целых чисел от 0 до 170');let f=1;for(let n=2;n<=v;n++)f*=n;v=f;}}return v;}
+  function power(){let v=postfix();if(tokens[index]==='^'){index++;v=Math.pow(v,power());}return v;}
+  function term(){let v=power();while(tokens[index]==='*'||tokens[index]==='/'){const op=tokens[index++],r=power();if(op==='/'&&r===0)throw new Error('Делить на ноль нельзя');v=op==='*'?v*r:v/r;}return v;}
+  function expression(){let v=term();while(tokens[index]==='+'||tokens[index]==='-'){const op=tokens[index++],r=term();v=op==='+'?v+r:v-r;}return v;}
+  const result=expression();if(index!==tokens.length||!Number.isFinite(result))throw new Error('Проверь выражение');return Number(result.toPrecision(10));
 }
 async function loadAndRenderNotebookForCurrentUser(){
   await loadNotebookPages();
+}
+function speakTutorReply(text){
+  if(!('speechSynthesis' in window)||!tutorVoiceEnabled)return;
+  window.speechSynthesis.cancel();
+  const clean=String(text||'').replace(/\$\$?[\s\S]*?\$\$?/g,' математическая формула ').slice(0,5000);
+  const u=new SpeechSynthesisUtterance(clean),voices=window.speechSynthesis.getVoices();
+  u.voice=voices.find(v=>v.lang.toLowerCase().startsWith('ru'))||null;u.lang=u.voice?.lang||'ru-RU';u.rate=1.03;u.pitch=1.12;u.volume=1;window.speechSynthesis.speak(u);
+}
+function bindTutorExperience(){
+  const toggle=$('#tutorVoiceEnabled');toggle.checked=tutorVoiceEnabled;
+  toggle.addEventListener('change',()=>{tutorVoiceEnabled=toggle.checked;localStorage.setItem('studyflow-tutor-voice',String(tutorVoiceEnabled));if(!tutorVoiceEnabled&&'speechSynthesis'in window)window.speechSynthesis.cancel();if(tutorVoiceEnabled&& !('speechSynthesis'in window))showToast('Озвучка не поддерживается этим браузером');});
+  $('#tutorVoiceStop').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();});
+  const button=$('#tutorFullscreen'),chat=$('.agent-chat');
+  button.addEventListener('click',async()=>{try{if(!document.fullscreenElement){if(chat.requestFullscreen)await chat.requestFullscreen();else showToast('Полноэкранный режим не поддерживается');}else await document.exitFullscreen();}catch(error){showToast('Не удалось открыть полноэкранный режим');}});
+  document.addEventListener('fullscreenchange',()=>{button.textContent=document.fullscreenElement===chat?'⤢ Свернуть экран':'⛶ На весь экран';});
 }
 $('#chatForm').addEventListener('submit', async event => {
   event.preventDefault();
@@ -2203,6 +2211,7 @@ $('#chatForm').addEventListener('submit', async event => {
     const answer = await askAgent(message, agentKey);
     pending.textContent = answer;
     await renderMathInBubble(pending);
+    speakTutorReply(answer);
   } catch (error) {
     console.error('StudyFlow website AI failed:', error);
     pending.textContent = error.message || 'Не удалось получить ответ от ИИ.';
@@ -2301,7 +2310,7 @@ window.addEventListener('popstate',()=>{
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();bindTutorExperience();
 renderEmbeddedAgentHistory('deadline','deadlineHelperThread');
 renderEmbeddedAgentHistory('planner','plannerHelperThread');
 renderEmbeddedAgentHistory('focus','focusHelperThread');
