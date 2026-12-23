@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-23">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-24">
   <title>StudyFlow — твоя учебная среда</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261223-23">
+  <link rel="stylesheet" href="./styles.css?v=20261223-24">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261223-23" defer></script>
+  <script src="./app.js?v=20261223-24" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -190,10 +190,7 @@
         <button type="button" class="overview-shortcut" data-open-tab="assistants"><span class="shortcut-icon">✧</span><span><strong>ИИ-помощники</strong><small>Подсказки по учёбе</small></span><span class="shortcut-arrow">›</span></button>
         <button type="button" class="overview-shortcut" data-open-tab="community"><span class="shortcut-icon">♧</span><span><strong>Общие дела</strong><small>Учись вместе с друзьями</small></span><span class="shortcut-arrow">›</span></button>
       </div>
-      </section>
-
-      <div class="content-grid">
-      <section class="study-insights-grid" data-tab-view="overview" aria-label="Аналитика и достижения">
+      <section class="study-insights-grid" aria-label="Аналитика и достижения">
         <article class="panel insight-panel" id="studyAnalytics">
           <div class="panel-heading"><div><div class="section-kicker">ТВОЙ ПРОГРЕСС</div><h2>Аналитика учёбы</h2></div><span class="focus-badge">7 ДНЕЙ</span></div>
           <div class="analytics-summary"><div><strong id="analyticsCompletion">0%</strong><span>задач выполнено</span></div><div><strong id="analyticsWeekDone">0</strong><span>за последние 7 дней</span></div><div><strong id="analyticsOverdue">0</strong><span>просрочено</span></div></div>
@@ -207,7 +204,9 @@
           <label class="daily-goal"><input id="dailyGoalEnabled" type="checkbox" checked><span>Цель на день: выполнить 3 задачи</span><strong id="dailyGoalCount">0/3</strong></label>
         </article>
       </section>
+      </section>
 
+      <div class="content-grid">
         <section class="panel" id="tasks" data-tab-view="tasks">
           <div class="panel-heading">
             <div><div class="section-kicker">ТВОЙ СПИСОК</div><h2>Учебные задачи</h2></div>
