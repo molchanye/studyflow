@@ -193,6 +193,21 @@
       </section>
 
       <div class="content-grid">
+      <section class="study-insights-grid" aria-label="Аналитика и достижения">
+        <article class="panel insight-panel" id="studyAnalytics">
+          <div class="panel-heading"><div><div class="section-kicker">ТВОЙ ПРОГРЕСС</div><h2>Аналитика учёбы</h2></div><span class="focus-badge">7 ДНЕЙ</span></div>
+          <div class="analytics-summary"><div><strong id="analyticsCompletion">0%</strong><span>задач выполнено</span></div><div><strong id="analyticsWeekDone">0</strong><span>за последние 7 дней</span></div><div><strong id="analyticsOverdue">0</strong><span>просрочено</span></div></div>
+          <div class="analytics-chart" id="analyticsChart" aria-label="Выполненные задачи по дням"></div><div class="analytics-subjects" id="analyticsSubjects"></div>
+        </article>
+        <article class="panel rewards-panel" id="studyRewards">
+          <div class="panel-heading"><div><div class="section-kicker">МАЛЕНЬКИЕ ШАГИ</div><h2>Твой учебный уровень</h2></div><span class="reward-level" id="rewardLevel">Уровень 1</span></div>
+          <div class="reward-xp"><strong id="rewardXP">0 XP</strong><span id="rewardNext">До следующего уровня: 100 XP</span></div><div class="reward-progress"><span id="rewardProgress"></span></div>
+          <div class="reward-stats"><span id="rewardStreak">0 дней подряд</span><span id="rewardFocus">0 фокус-сессий</span></div>
+          <div class="achievement-list" id="achievementList"></div>
+          <label class="daily-goal"><input id="dailyGoalEnabled" type="checkbox" checked><span>Цель на день: выполнить 3 задачи</span><strong id="dailyGoalCount">0/3</strong></label>
+        </article>
+      </section>
+
         <section class="panel" id="tasks" data-tab-view="tasks">
           <div class="panel-heading">
             <div><div class="section-kicker">ТВОЙ СПИСОК</div><h2>Учебные задачи</h2></div>
@@ -305,6 +320,18 @@
             </div>
           </div>
           <p class="schedule-description">Занятия, личные и общие задачи собираются по датам. Для задачи укажи срок — она появится в нужном дне.</p>
+          <details class="schedule-event-editor" id="scheduleEventEditor"><summary>＋ Добавить занятие или контрольную</summary>
+            <form id="scheduleEventForm" class="schedule-event-form">
+              <label>Название<input id="scheduleEventTitle" maxlength="120" required placeholder="Например, математика"></label>
+              <label>Дата<input id="scheduleEventDate" type="date" required></label>
+              <label>Время<input id="scheduleEventTime" type="time"></label>
+              <label>Цвет предмета<input id="scheduleEventColor" type="color" value="#7888c7"></label>
+              <label>Повтор<select id="scheduleEventRepeat"><option value="none">Не повторять</option><option value="weekly">Каждую неделю</option></select></label>
+              <label class="schedule-reminder-toggle"><input id="scheduleEventReminder" type="checkbox"> Напомнить в браузере</label>
+              <button class="button button-primary" type="submit">Сохранить занятие</button>
+            </form><p class="schedule-editor-note">Повторы отображаются на ближайшие 4 недели. Уведомления зависят от разрешений браузера.</p>
+          </details>
+
           <div class="schedule-create-actions" aria-label="Добавить задачу в расписание">
             <button class="text-button" type="button" data-open-tab="tasks" data-open-form="taskForm">＋ Личная задача</button>
             <button class="text-button" type="button" data-open-tab="community" data-open-form="sharedTaskForm">＋ Общая задача</button>
@@ -339,6 +366,13 @@
             </button>
           </div>
           <div class="agent-chat">
+            <div class="tutor-study-tools" aria-label="Режимы ИИ-репетитора">
+              <label>Уровень объяснения<select id="tutorExplainLevel"><option value="simple">Просто и понятно</option><option value="standard" selected>Подробно</option><option value="advanced">Углублённо</option></select></label>
+              <button type="button" class="notebook-tool-button" data-tutor-prompt="exam">Подготовка к экзамену</button>
+              <button type="button" class="notebook-tool-button" data-tutor-prompt="flashcards">Создать карточки</button>
+              <button type="button" class="notebook-tool-button" data-tutor-prompt="quiz">Составить тест</button>
+            </div>
+
             <div class="chat-top">
               <span class="chat-online"></span><span id="chatAgentName">ИИ-репетитор на связи</span>
               <span class="demo-mode" id="aiMode">СЕРВЕРНЫЙ ИИ</span>
@@ -360,6 +394,13 @@
 
       <section class="panel notebook-panel" id="notebook" data-tab-view="notebook">
         <div class="panel-heading notebook-heading">
+          <div class="notebook-book-tools">
+            <label>Тетрадь <select id="notebookBookSelect"><option value="main">Общие заметки</option></select></label>
+            <button class="notebook-tool-button" id="notebookAddBook" type="button">＋ Новая тетрадь</button>
+            <input id="notebookSearch" type="search" placeholder="Поиск по страницам…" aria-label="Поиск в тетради">
+            <button class="notebook-tool-button" id="notebookExportPDF" type="button">Экспорт PDF</button>
+          </div>
+
           <div><div class="section-kicker">ТВОИ ЗАМЕТКИ</div><h2>Электронная тетрадь</h2></div>
           <span class="notebook-save-state" id="notebookSaveState">Локальное сохранение</span>
         </div>
@@ -390,7 +431,11 @@
         </div>
         <div class="notebook-paper-wrap">
           <canvas id="notebookCanvas" aria-label="Поле для рисования"></canvas>
-          <div class="notebook-text-tools hidden" id="notebookTextTools"><button class="notebook-tool-button" type="button" data-text-insert="## Заголовок\n">Заголовок</button><button class="notebook-tool-button" type="button" data-text-wrap="**">Жирный</button><button class="notebook-tool-button" type="button" data-text-wrap="_">Курсив</button><button class="notebook-tool-button" type="button" data-text-insert="☐ ">☐ Чек-лист</button><button class="notebook-tool-button" type="button" data-text-insert="• ">Список</button><button class="notebook-tool-button" type="button" data-text-insert="Формула: ">Формула</button><label class="notebook-size-label">Размер текста <input id="notebookTextSize" type="range" min="12" max="26" value="16"></label></div>
+          <div class="notebook-text-tools hidden" id="notebookTextTools">
+            <button class="notebook-tool-button" type="button" data-text-insert="| Тема | Конспект |\n|---|---|\n|  |  |\n">Таблица</button>
+            <button class="notebook-tool-button" type="button" data-text-insert="\\( \\frac{a}{b} \\) ">Шаблон формулы</button>
+            <label class="notebook-tool-button notebook-image-insert">Добавить изображение<input id="notebookImageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></label>
+<button class="notebook-tool-button" type="button" data-text-insert="## Заголовок\n">Заголовок</button><button class="notebook-tool-button" type="button" data-text-wrap="**">Жирный</button><button class="notebook-tool-button" type="button" data-text-wrap="_">Курсив</button><button class="notebook-tool-button" type="button" data-text-insert="☐ ">☐ Чек-лист</button><button class="notebook-tool-button" type="button" data-text-insert="• ">Список</button><button class="notebook-tool-button" type="button" data-text-insert="Формула: ">Формула</button><label class="notebook-size-label">Размер текста <input id="notebookTextSize" type="range" min="12" max="26" value="16"></label></div>
           <textarea id="notebookText" class="notebook-text-editor hidden" maxlength="20000" placeholder="Начни писать конспект здесь..." aria-label="Текст страницы тетради"></textarea>
         </div>
         <div class="notebook-calculator hidden" id="notebookCalculator">
