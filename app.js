@@ -1388,6 +1388,7 @@ function renderTasks() {
   $('#taskFooter').textContent = `${active.length} активных · синхронизация аккаунта`;
   if(typeof renderDesktopDeadlines==='function')renderDesktopDeadlines();
   if(typeof renderSchedule==='function')renderSchedule(scheduleEvents);
+  if(typeof window.renderStudyFlowProgress==='function')window.renderStudyFlowProgress();
 }
 function openTaskForm(task = null) {
   editingTaskId = task ? task.id : null;
@@ -1424,7 +1425,7 @@ $('#taskForm').addEventListener('submit', event => {
 });
 $('#taskList').addEventListener('change', event => {
   const id = event.target.dataset.check; if (!id) return;
-  tasks = tasks.map(task => task.id === id ? {...task, done:event.target.checked} : task);
+  tasks = tasks.map(task => task.id === id ? {...task, done:event.target.checked, completedAt:event.target.checked?new Date().toISOString():null} : task);
   saveTasks(); renderTasks();
 });
 $('#taskList').addEventListener('click', event => {
@@ -1522,7 +1523,9 @@ function renderSchedule(events,dayHeaders=null) {
     note:(task.subject?task.subject+' · ':'')+(task.is_done?'Выполнено · общая':'Общая задача'),
     kind:'shared-task',isDone:Boolean(task.is_done),stamp:task.due_date+'T23:59'
   }));
-  const combinedEvents=[...(Array.isArray(events)?events:[]),...personalTaskEvents,...sharedTaskEvents];
+  const expandedEvents=[];
+  (Array.isArray(events)?events:[]).forEach(event=>{expandedEvents.push(event);if(event.repeat==='weekly'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(event.date||'')){const start=dateFromISO(event.date);for(let offset=7;offset<=28;offset+=7){const next=new Date(start);next.setDate(next.getDate()+offset);const date=localDate(next);expandedEvents.push({...event,date,stamp:date+'T'+String(event.time||'00:00')});}}});
+  const combinedEvents=[...expandedEvents,...personalTaskEvents,...sharedTaskEvents];
   const groups=new Map();
   headers.forEach(day=>{
     if(!day?.date)return;
@@ -1557,7 +1560,7 @@ function renderSchedule(events,dayHeaders=null) {
     }
     day.events.sort((a,b)=>String(a.stamp||'').localeCompare(String(b.stamp||'')));
     day.events.forEach(event=>{
-      const row=document.createElement('div');row.className='schedule-event';
+      const row=document.createElement('div');row.className='schedule-event';if(/^#[0-9a-f]{6}$/i.test(event.color||'')){row.classList.add('has-subject-color');row.style.setProperty('--event-color',event.color);}
       if(event.kind){
         row.classList.add('schedule-task-event',event.kind);
         if(event.isDone)row.classList.add('is-complete');
