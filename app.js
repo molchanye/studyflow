@@ -658,6 +658,7 @@ async function activateUser(user) {
       if(typeof window.renderStudyFlowProgress==='function')window.renderStudyFlowProgress();
       renderTasks();
       renderSchedule(scheduleEvents);
+      armScheduleReminders();
       
       selectAgent(selectedAgent);
       void checkAIService();
