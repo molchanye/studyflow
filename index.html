@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-22">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-23">
   <title>StudyFlow — твоя учебная среда</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261223-22">
+  <link rel="stylesheet" href="./styles.css?v=20261223-23">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261223-22" defer></script>
+  <script src="./app.js?v=20261223-23" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -193,7 +193,7 @@
       </section>
 
       <div class="content-grid">
-      <section class="study-insights-grid" aria-label="Аналитика и достижения">
+      <section class="study-insights-grid" data-tab-view="overview" aria-label="Аналитика и достижения">
         <article class="panel insight-panel" id="studyAnalytics">
           <div class="panel-heading"><div><div class="section-kicker">ТВОЙ ПРОГРЕСС</div><h2>Аналитика учёбы</h2></div><span class="focus-badge">7 ДНЕЙ</span></div>
           <div class="analytics-summary"><div><strong id="analyticsCompletion">0%</strong><span>задач выполнено</span></div><div><strong id="analyticsWeekDone">0</strong><span>за последние 7 дней</span></div><div><strong id="analyticsOverdue">0</strong><span>просрочено</span></div></div>
