@@ -1674,7 +1674,7 @@ $('#timerStart').addEventListener('click', () => {
   $('#timerStart').textContent = 'Пауза'; $('#timerHint').textContent = 'Сосредоточься на одной задаче. Ты справишься.';
   timerHandle = setInterval(() => {
     timerSeconds--; updateTimer();
-    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds===preferences.focusMinutes*60) { focusCount++; localStorage.setItem(`studyflow.focus.${currentUser?.id || 'guest'}.${localDate()}`, String(focusCount)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
+    if (timerSeconds <= 0) { stopTimer(); if (timerDurationSeconds===preferences.focusMinutes*60) { focusCount++; localStorage.setItem(`studyflow.focus.${currentUser?.id || 'guest'}.${localDate()}`, String(focusCount)); const totalFocusKey='studyflow.focus.total.'+String(currentUser?.id||'guest');localStorage.setItem(totalFocusKey,String(Number(localStorage.getItem(totalFocusKey)||0)+1)); $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`; $('#timerHint').textContent = 'Фокус-сессия завершена. Сделай небольшой перерыв.'; showToast('Фокус-сессия завершена — время для перерыва'); } else { $('#timerHint').textContent = 'Перерыв завершён. Можно вернуться к задаче или отдохнуть дольше.'; showToast('Перерыв завершён'); } $('#timerStart').textContent = 'Начать заново'; }
   }, 1000);
 });
 $('#timerBreak').addEventListener('click', () => {
@@ -2219,6 +2219,9 @@ $('#chatForm').addEventListener('submit', async event => {
   const message = input.value.trim();
   if (!message) return;
 
+  const level=$('#tutorExplainLevel')?.value||'standard';
+  const levelInstruction={simple:'Объясняй простыми словами и короткими шагами.',standard:'Объясняй подробно и последовательно.',advanced:'Дай углублённое объяснение с дополнительными нюансами.'}[level];
+  const contextualMessage=levelInstruction+'\n\n'+message;
   const agentKey = selectedAgent;
   appendBubble(message, 'user');
   input.value = '';
@@ -2232,7 +2235,7 @@ $('#chatForm').addEventListener('submit', async event => {
   sendButton.disabled = true;
   input.disabled = true;
   try {
-    const answer = await askAgent(message, agentKey);
+    const answer = await askAgent(contextualMessage, agentKey);
     pending.textContent = answer;
     await renderMathInBubble(pending);
     speakTutorReply(answer);
@@ -2310,13 +2313,14 @@ function renderStudyAnalytics(){
   if(!subjects.size)subjectNode.textContent='Статистика по предметам появится после добавления задач.';
 }
 function renderStudyRewards(){
-  const completed=tasks.filter(t=>t.done).length,focus=Number(focusCount||0),xp=completed*20+focus*10,level=Math.floor(xp/100)+1,progress=xp%100;
+  const completed=tasks.filter(t=>t.done).length,focus=Number(localStorage.getItem('studyflow.focus.total.'+String(currentUser?.id||'guest'))||0),xp=completed*20+focus*10,level=Math.floor(xp/100)+1,progress=xp%100;
   $('#rewardLevel').textContent='Уровень '+level;$('#rewardXP').textContent=xp+' XP';$('#rewardNext').textContent='До следующего уровня: '+(100-progress)+' XP';
   $('#rewardProgress').style.width=progress+'%';$('#rewardFocus').textContent=focus+' фокус-сессий';
   const key='studyflow-streak:'+String(currentUser?.id||'guest'),today=localDate();let log={};
   try{log=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
-  if(!log.lastDate)log={lastDate:today,streak:1};
-  else if(log.lastDate!==today){const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);log.streak=log.lastDate===localDate(yesterday)?(Number(log.streak)||0)+1:1;log.lastDate=today;}
+  const activeToday=tasks.some(t=>t.done&&t.completedAt&&localDate(new Date(t.completedAt))===today)||Number(focusCount)>0;
+  if(activeToday&&!log.lastDate)log={lastDate:today,streak:1};
+  else if(activeToday&&log.lastDate!==today){const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);log.streak=log.lastDate===localDate(yesterday)?(Number(log.streak)||0)+1:1;log.lastDate=today;}
   localStorage.setItem(key,JSON.stringify(log));$('#rewardStreak').textContent=(log.streak||1)+' дней подряд';
   const count=tasks.filter(t=>t.done&&t.completedAt&&localDate(new Date(t.completedAt))===today).length;
   $('#dailyGoalCount').textContent=Math.min(count,3)+'/3';
