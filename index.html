@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-17">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-18">
   <title>StudyFlow — твоя учебная среда</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261223-17">
+  <link rel="stylesheet" href="./styles.css?v=20261223-18">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261223-17" defer></script>
+  <script src="./app.js?v=20261223-18" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -343,6 +343,7 @@
               <span class="chat-online"></span><span id="chatAgentName">ИИ-репетитор на связи</span>
               <span class="demo-mode" id="aiMode">СЕРВЕРНЫЙ ИИ</span>
               <button class="load-ai-button" id="loadAI" type="button">Проверить подключение</button>
+              <button class="load-ai-button" id="tutorFullscreen" type="button">⛶ На весь экран</button>
             </div>
             <div class="chat-messages" id="chatMessages" aria-live="polite">
               <div class="assistant-bubble">Привет! Какую тему разберём? Напиши вопрос, и я помогу начать.</div>
@@ -351,7 +352,8 @@
               <input id="agentMessage" type="text" maxlength="1500" placeholder="Напиши свой вопрос..." autocomplete="off" aria-label="Сообщение помощнику">
               <button type="submit" aria-label="Отправить сообщение">↑</button>
             </form>
-            <div class="chat-disclaimer" id="aiHint">Проверяю доступность серверного ИИ. Войди в аккаунт, чтобы отправлять вопросы выбранному помощнику.</div>
+            <div class="chat-voice-controls"><label class="chat-voice-toggle"><input id="tutorVoiceEnabled" type="checkbox"> Озвучивать ответы</label><button class="load-ai-button" id="tutorVoiceStop" type="button">Остановить озвучку</button></div>
+            <div class="chat-disclaimer" id="aiHint">Озвучка использует голос, доступный в браузере. Войди в аккаунт, чтобы отправлять вопросы выбранному помощнику.</div>
           </div>
         </section>
       </div>
@@ -379,23 +381,28 @@
         <div class="notebook-draw-tools" id="notebookDrawTools">
           <button class="notebook-tool-button active" type="button" data-notebook-tool="pen">✎ Ручка</button>
           <button class="notebook-tool-button" type="button" data-notebook-tool="eraser">⌫ Ластик</button>
+          <button class="notebook-tool-button" type="button" data-notebook-tool="highlighter">Маркер</button>
+          <button class="notebook-tool-button" id="notebookUndo" type="button">↶ Отменить</button>
+          <label class="notebook-grid-toggle"><input id="notebookGrid" type="checkbox" checked> Сетка</label>
           <label class="notebook-color-label">Цвет <input type="color" id="notebookPenColor" value="#314b78"></label>
           <label class="notebook-size-label">Толщина <input type="range" id="notebookPenSize" min="1" max="18" value="3"></label>
           <button class="notebook-tool-button notebook-clear-drawing" id="notebookClearDrawing" type="button">Очистить лист</button>
         </div>
         <div class="notebook-paper-wrap">
           <canvas id="notebookCanvas" aria-label="Поле для рисования"></canvas>
+          <div class="notebook-text-tools hidden" id="notebookTextTools"><button class="notebook-tool-button" type="button" data-text-insert="## Заголовок\n">Заголовок</button><button class="notebook-tool-button" type="button" data-text-wrap="**">Жирный</button><button class="notebook-tool-button" type="button" data-text-wrap="_">Курсив</button><button class="notebook-tool-button" type="button" data-text-insert="☐ ">☐ Чек-лист</button><button class="notebook-tool-button" type="button" data-text-insert="• ">Список</button><button class="notebook-tool-button" type="button" data-text-insert="Формула: ">Формула</button><label class="notebook-size-label">Размер текста <input id="notebookTextSize" type="range" min="12" max="26" value="16"></label></div>
           <textarea id="notebookText" class="notebook-text-editor hidden" maxlength="20000" placeholder="Начни писать конспект здесь..." aria-label="Текст страницы тетради"></textarea>
         </div>
         <div class="notebook-calculator hidden" id="notebookCalculator">
           <div class="notebook-calculator-head"><strong>Калькулятор</strong><button class="notebook-tool-button" id="notebookCalculatorClose" type="button" aria-label="Закрыть калькулятор">×</button></div>
           <input id="notebookCalculatorDisplay" type="text" inputmode="decimal" autocomplete="off" aria-label="Выражение калькулятора" placeholder="0">
           <div class="notebook-calculator-grid">
-            <button type="button" data-calc-key="clear">C</button><button type="button" data-calc-key="back">⌫</button><button type="button" data-calc-key="(">(</button><button type="button" data-calc-key=")">)</button>
-            <button type="button" data-calc-key="7">7</button><button type="button" data-calc-key="8">8</button><button type="button" data-calc-key="9">9</button><button type="button" data-calc-key="/">÷</button>
-            <button type="button" data-calc-key="4">4</button><button type="button" data-calc-key="5">5</button><button type="button" data-calc-key="6">6</button><button type="button" data-calc-key="*">×</button>
-            <button type="button" data-calc-key="1">1</button><button type="button" data-calc-key="2">2</button><button type="button" data-calc-key="3">3</button><button type="button" data-calc-key="-">−</button>
-            <button type="button" data-calc-key="0">0</button><button type="button" data-calc-key=".">.</button><button type="button" data-calc-key="=" class="calc-equals">=</button><button type="button" data-calc-key="+">+</button>
+            <button type="button" data-calc-key="clear">C</button><button type="button" data-calc-key="back">⌫</button><button type="button" data-calc-key="(">(</button><button type="button" data-calc-key=")">)</button><button type="button" data-calc-key="pi">π</button>
+            <button type="button" data-calc-key="sin(">sin</button><button type="button" data-calc-key="cos(">cos</button><button type="button" data-calc-key="tan(">tan</button><button type="button" data-calc-key="sqrt(">√</button><button type="button" data-calc-key="^2">x²</button>
+            <button type="button" data-calc-key="7">7</button><button type="button" data-calc-key="8">8</button><button type="button" data-calc-key="9">9</button><button type="button" data-calc-key="/">÷</button><button type="button" data-calc-key="^">xʸ</button>
+            <button type="button" data-calc-key="4">4</button><button type="button" data-calc-key="5">5</button><button type="button" data-calc-key="6">6</button><button type="button" data-calc-key="*">×</button><button type="button" data-calc-key="log(">log</button>
+            <button type="button" data-calc-key="1">1</button><button type="button" data-calc-key="2">2</button><button type="button" data-calc-key="3">3</button><button type="button" data-calc-key="-">−</button><button type="button" data-calc-key="ln(">ln</button>
+            <button type="button" data-calc-key="0">0</button><button type="button" data-calc-key=".">.</button><button type="button" data-calc-key="%">%</button><button type="button" data-calc-key="=" class="calc-equals">=</button><button type="button" data-calc-key="+">+</button>
           </div>
           <p id="notebookCalculatorStatus" aria-live="polite"></p>
         </div>
