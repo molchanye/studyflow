@@ -2192,10 +2192,11 @@ html[data-theme="dark"] .rail-card-toggle{background:#1b2638;border-color:#35445
 
 /* Expanded tutor chat: enlarge only the chat interface, not the whole page */
 .agent-chat.tutor-expanded{
-  position:fixed!important;inset:18px!important;z-index:10000!important;
-  width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;
-  margin:0!important;border-radius:22px!important;display:flex!important;flex-direction:column!important;
-  overflow:hidden!important;box-shadow:0 24px 90px rgba(8,14,30,.42)!important;
+  position:fixed!important;inset:0!important;z-index:10000!important;
+  width:100vw!important;height:100vh!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;
+  margin:0!important;border-radius:0!important;display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;box-shadow:none!important;
   background:var(--panel,#fff)!important;
 }
 .agent-chat.tutor-expanded::before{
@@ -2216,7 +2217,7 @@ html[data-theme="dark"] .rail-card-toggle{background:#1b2638;border-color:#35445
 .agent-chat.tutor-expanded .chat-form button{width:50px;height:50px;font-size:24px}
 .agent-chat.tutor-expanded .chat-voice-controls,.agent-chat.tutor-expanded .chat-disclaimer{flex:0 0 auto;padding:10px 18px;font-size:12px}
 @media(max-width:640px){
- .agent-chat.tutor-expanded{inset:6px!important;border-radius:14px!important}
+ .agent-chat.tutor-expanded{inset:0!important;border-radius:0!important}
  .agent-chat.tutor-expanded .chat-top{padding:10px;gap:7px}
  .agent-chat.tutor-expanded .chat-messages{padding:12px!important}
  .agent-chat.tutor-expanded .assistant-bubble,.agent-chat.tutor-expanded .user-bubble{max-width:95%!important;font-size:14px!important}
