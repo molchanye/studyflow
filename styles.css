@@ -2173,3 +2173,19 @@ html[data-theme="dark"] .rail-card-toggle{background:#1b2638;border-color:#35445
   .schedule-create-actions{gap:10px}
   .schedule-create-actions .text-button{font-size:10px}
 }
+
+/* Tutor fullscreen and expanded notebook */
+.chat-voice-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 11px;border-top:1px solid #343c5c;background:#171f34}
+.chat-voice-toggle{display:flex;align-items:center;gap:7px;color:#c3cbe0;font-size:10px}.chat-voice-toggle input,.notebook-grid-toggle input{accent-color:var(--accent)}
+#tutorFullscreen{white-space:nowrap}
+.agent-chat:fullscreen{width:100vw;height:100vh;margin:0;border:0;border-radius:0;background:#11182a;display:flex;flex-direction:column;padding:clamp(12px,3vw,34px);box-sizing:border-box}
+.agent-chat:fullscreen .chat-top{font-size:15px;padding:14px;gap:12px}
+.agent-chat:fullscreen .chat-messages{height:auto;flex:1;padding:clamp(16px,4vw,48px);gap:16px}
+.agent-chat:fullscreen .assistant-bubble,.agent-chat:fullscreen .user-bubble{font-size:clamp(14px,1.3vw,18px);padding:14px 18px;line-height:1.7;max-width:min(900px,88%)}
+.agent-chat:fullscreen .chat-form{padding:14px}.agent-chat:fullscreen .chat-form input{font-size:16px;padding:14px}.agent-chat:fullscreen .chat-form button{width:48px;font-size:24px}
+.agent-chat:fullscreen .chat-disclaimer,.agent-chat:fullscreen .chat-voice-controls{font-size:12px;padding:12px 14px}
+.notebook-grid-on{background-image:linear-gradient(#e9edf3 1px,transparent 1px),linear-gradient(90deg,#e9edf3 1px,transparent 1px);background-size:24px 24px}
+.notebook-grid-toggle{display:flex;align-items:center;gap:6px;color:var(--sf-muted);font-size:10px}
+.notebook-text-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 0}.notebook-text-tools .notebook-size-label{margin-left:auto}
+.notebook-calculator-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.notebook-calculator-grid button{height:36px;font-size:11px}
+@media(max-width:640px){.chat-top{flex-wrap:wrap}.notebook-text-tools .notebook-size-label{margin-left:0}.notebook-calculator{max-height:80%;overflow:auto}}
