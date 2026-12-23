@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f6fb">
   <meta name="description" content="StudyFlow — спокойный учебный планировщик для задач, расписания и совместной учёбы.">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-24">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=20261223-25">
   <title>StudyFlow — твоя учебная среда</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=20261223-24">
+  <link rel="stylesheet" href="./styles.css?v=20261223-25">
   <script src="./config.js" defer></script>
-  <script src="./app.js?v=20261223-24" defer></script>
+  <script src="./app.js?v=20261223-25" defer></script>
 </head>
 <body>
   <section class="auth-screen" id="authScreen" aria-labelledby="authTitle">
@@ -84,6 +84,7 @@
         <a class="nav-link" href="#focus" data-tab="focus"><span class="nav-icon">◷</span>Фокус-сессия</a>
         <a class="nav-link" href="#assistants" data-tab="assistants"><span class="nav-icon">✧</span>ИИ-репетитор</a>
         <a class="nav-link" href="#notebook" data-tab="notebook"><span class="nav-icon">▤</span>Электронная тетрадь</a>
+        <a class="nav-link" href="#flashcards" data-tab="flashcards"><span class="nav-icon">▧</span>Карточки</a>
         <a class="nav-link" href="#community" data-tab="community"><span class="nav-icon">♧</span>Друзья и общие дела</a>
         <a class="nav-link" href="#settings" data-tab="settings"><span class="nav-icon">⚙</span>Настройки</a>
         <a class="nav-link" href="#rules" data-tab="rules"><span class="nav-icon">§</span>Правила пользования</a>
@@ -451,6 +452,26 @@
         </div>
       </section>
 
+      <section class="panel flashcards-panel" id="flashcards" data-tab-view="flashcards">
+        <div class="panel-heading"><div><div class="section-kicker">АКТИВНОЕ ПОВТОРЕНИЕ</div><h2>Учебные карточки</h2></div><div class="flashcard-heading-actions"><span class="focus-badge" id="flashcardDueBadge">0 К ПОВТОРЕНИЮ</span><button class="text-button" id="flashcardExport" type="button">↓ Экспорт</button><label class="text-button flashcard-import-label" for="flashcardImport">↑ Импорт</label><input id="flashcardImport" type="file" accept=".json,application/json" hidden></div></div>
+        <p class="schedule-description">Создавай карточки по предметам и повторяй их по интервальному алгоритму. Сложные карточки будут появляться чаще, знакомые — реже.</p>
+        <div class="flashcard-stats"><article><strong id="flashcardTotal">0</strong><span>всего карточек</span></article><article><strong id="flashcardDue">0</strong><span>пора повторить</span></article><article><strong id="flashcardDecks">0</strong><span>предметов</span></article></div>
+        <form class="flashcard-create-form" id="flashcardForm">
+          <label>Предмет или набор<input id="flashcardDeck" type="text" maxlength="48" placeholder="Например, Биология" required></label>
+          <label>Вопрос или термин<textarea id="flashcardFront" rows="2" maxlength="700" placeholder="Что нужно вспомнить?" required></textarea></label>
+          <label>Ответ<textarea id="flashcardBack" rows="2" maxlength="1200" placeholder="Краткий и точный ответ" required></textarea></label>
+          <button class="button button-primary" type="submit">＋ Добавить карточку</button>
+        </form>
+        <div class="flashcard-review panel-inset" id="flashcardReview">
+          <div class="flashcard-review-top"><div><div class="section-kicker">СЕАНС ПОВТОРЕНИЯ</div><h3 id="flashcardReviewTitle">Готов к повторению?</h3></div><span id="flashcardReviewCount">0 карточек</span></div>
+          <div class="flashcard-face" id="flashcardFace" aria-live="polite"><span class="flashcard-face-label">ВОПРОС</span><p id="flashcardFaceText">Добавь карточки, чтобы начать тренировку.</p></div>
+          <div class="flashcard-review-actions" id="flashcardReviewActions"><button class="button button-primary" id="flashcardStart" type="button">Начать повторение</button></div><p class="flashcard-review-hint" id="flashcardReviewHint">После ответа оцени, насколько легко было вспомнить материал.</p>
+        </div>
+        <div class="flashcard-library-heading"><h3>Мои наборы</h3><input id="flashcardSearch" type="search" placeholder="Поиск по карточкам…" aria-label="Поиск карточек"></div>
+        <div class="flashcard-deck-filters" id="flashcardDeckFilters"><button type="button" class="task-filter active" data-flashcard-deck="all">Все наборы</button></div>
+        <div class="flashcard-list" id="flashcardList"><div class="empty-state"><div class="empty-icon">▧</div><strong>Пока нет карточек</strong><span>Добавь первую карточку выше.</span></div></div>
+        <p class="flashcard-storage-note">Карточки сохраняются в этом браузере отдельно для каждого аккаунта. Для переноса на другое устройство используй экспорт и импорт.</p>
+      </section>
       <section class="panel community-panel" id="community" data-tab-view="community">
         <div class="panel-heading">
           <div><div class="section-kicker">УЧИТЬСЯ ВМЕСТЕ</div><h2>Друзья и общие дела</h2></div>
