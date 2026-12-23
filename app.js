@@ -655,6 +655,7 @@ async function activateUser(user) {
       setProfileUI(currentProfile, currentUser);
       showLoggedInScreen();
       $('#focusSessions').textContent = `${focusCount} ${focusCount === 1 ? 'сессия' : 'сессии'} сегодня`;
+      if(typeof window.renderStudyFlowProgress==='function')window.renderStudyFlowProgress();
       renderTasks();
       renderSchedule(scheduleEvents);
       
@@ -1797,8 +1798,19 @@ async function askAgent(message, agentKey) {
   return result.reply.trim();
 }
 const NOTEBOOK_MAX_PAGES=40;
-function notebookStorageKey(){
-  return 'studyflow-notebook:'+String(currentUser?.id||'guest');
+let notebookBooks=[{id:'main',name:'Общие заметки'}];
+let activeNotebookBook='main';
+function notebookBooksKey(){return 'studyflow-notebook-books:'+String(currentUser?.id||'guest');}
+function notebookStorageKey(){return 'studyflow-notebook:'+String(currentUser?.id||'guest')+(activeNotebookBook==='main'?'':':'+activeNotebookBook);}
+function loadNotebookBookList(){
+  try{const saved=JSON.parse(localStorage.getItem(notebookBooksKey())||'null');if(Array.isArray(saved)&&saved.length)notebookBooks=saved.filter(book=>book&&/^[a-z0-9-]{1,48}$/i.test(book.id)&&typeof book.name==='string').slice(0,20);}catch{notebookBooks=[{id:'main',name:'Общие заметки'}];}
+  if(!notebookBooks.some(book=>book.id==='main'))notebookBooks.unshift({id:'main',name:'Общие заметки'});
+  renderNotebookBookSelect();
+}
+function renderNotebookBookSelect(){
+  const select=$('#notebookBookSelect');if(!select)return;select.innerHTML='';
+  notebookBooks.forEach(book=>{const option=document.createElement('option');option.value=book.id;option.textContent=book.name;select.appendChild(option);});
+  select.value=activeNotebookBook;
 }
 function normalizeNotebookPages(value){
   const pages=Array.isArray(value)?value:[];
@@ -2175,6 +2187,9 @@ function evaluateNotebookExpression(source){
   const result=expression();if(index!==tokens.length||!Number.isFinite(result))throw new Error('Проверь выражение');return Number(result.toPrecision(10));
 }
 async function loadAndRenderNotebookForCurrentUser(){
+  loadNotebookBookList();
+  if(!notebookBooks.some(book=>book.id===activeNotebookBook))activeNotebookBook='main';
+  renderNotebookBookSelect();
   await loadNotebookPages();
 }
 function speakTutorReply(text){
@@ -2274,6 +2289,110 @@ document.querySelectorAll('[data-embedded-agent-form]').forEach(form=>{
 });
 
 
+
+function renderStudyAnalytics(){
+  const total=tasks.length,done=tasks.filter(t=>t.done).length,overdue=tasks.filter(t=>!t.done&&t.due&&daysUntil(t.due)<0).length;
+  $('#analyticsCompletion').textContent=(total?Math.round(done/total*100):0)+'%';
+  $('#analyticsWeekDone').textContent=tasks.filter(t=>t.done&&t.completedAt&&Date.now()-new Date(t.completedAt).getTime()<=604800000).length;
+  $('#analyticsOverdue').textContent=overdue;
+  const chart=$('#analyticsChart');chart.innerHTML='';
+  for(let offset=6;offset>=0;offset--){
+    const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()-offset);
+    const key=localDate(date),count=tasks.filter(t=>t.done&&t.completedAt&&localDate(new Date(t.completedAt))===key).length;
+    const col=document.createElement('div');col.className='analytics-day';
+    const bar=document.createElement('span');bar.className='analytics-bar';bar.style.height=Math.max(3,Math.min(100,count*24))+'%';bar.title=count+' задач';
+    const label=document.createElement('small');label.textContent=new Intl.DateTimeFormat('ru-RU',{weekday:'short'}).format(date).replace('.','');
+    col.append(bar,label);chart.appendChild(col);
+  }
+  const subjects=new Map();tasks.forEach(t=>{const key=(t.subject||'Без предмета').trim();const value=subjects.get(key)||{done:0,total:0};value.total++;if(t.done)value.done++;subjects.set(key,value);});
+  const subjectNode=$('#analyticsSubjects');subjectNode.innerHTML='';
+  [...subjects.entries()].sort((x,y)=>y[1].total-x[1].total).slice(0,8).forEach(([name,v])=>{const chip=document.createElement('span');chip.className='subject-stat';chip.textContent=name+' · '+v.done+'/'+v.total;subjectNode.appendChild(chip);});
+  if(!subjects.size)subjectNode.textContent='Статистика по предметам появится после добавления задач.';
+}
+function renderStudyRewards(){
+  const completed=tasks.filter(t=>t.done).length,focus=Number(focusCount||0),xp=completed*20+focus*10,level=Math.floor(xp/100)+1,progress=xp%100;
+  $('#rewardLevel').textContent='Уровень '+level;$('#rewardXP').textContent=xp+' XP';$('#rewardNext').textContent='До следующего уровня: '+(100-progress)+' XP';
+  $('#rewardProgress').style.width=progress+'%';$('#rewardFocus').textContent=focus+' фокус-сессий';
+  const key='studyflow-streak:'+String(currentUser?.id||'guest'),today=localDate();let log={};
+  try{log=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
+  if(!log.lastDate)log={lastDate:today,streak:1};
+  else if(log.lastDate!==today){const yesterday=new Date();yesterday.setDate(yesterday.getDate()-1);log.streak=log.lastDate===localDate(yesterday)?(Number(log.streak)||0)+1:1;log.lastDate=today;}
+  localStorage.setItem(key,JSON.stringify(log));$('#rewardStreak').textContent=(log.streak||1)+' дней подряд';
+  const count=tasks.filter(t=>t.done&&t.completedAt&&localDate(new Date(t.completedAt))===today).length;
+  $('#dailyGoalCount').textContent=Math.min(count,3)+'/3';
+  const enabled=localStorage.getItem('studyflow-daily-goal-enabled:'+String(currentUser?.id||'guest'));
+  $('#dailyGoalEnabled').checked=enabled!=='false';
+  const achievements=[['Первый шаг',completed>=1],['Пять побед',completed>=5],['Десять задач',completed>=10],['Фокус-мастер',focus>=5],['Постоянство',Number(log.streak)>=3]];
+  const list=$('#achievementList');list.innerHTML='';
+  achievements.forEach(([label,ok])=>{const badge=document.createElement('span');badge.className='achievement'+(ok?' unlocked':'');badge.textContent=(ok?'✓ ':'○ ')+label;list.appendChild(badge);});
+}
+function armScheduleReminders(){
+  if(!('Notification'in window)||Notification.permission!=='granted')return;
+  scheduleEvents.filter(item=>item.reminder&&!item.reminderArmed).forEach(item=>{
+    const stamp=String(item.date||'')+'T'+(item.time&&item.time!=='Весь день'?item.time:'09:00')+':00';
+    const delay=new Date(stamp).getTime()-Date.now();
+    if(delay>0&&delay<604800000){item.reminderArmed=true;window.setTimeout(()=>new Notification('StudyFlow · '+(item.title||'Занятие'),{body:'Скоро начинается занятие по расписанию.'}),delay);}
+  });
+}
+function bindStudyFlowAdditions(){
+  window.renderStudyFlowProgress=()=>{renderStudyAnalytics();renderStudyRewards();};
+  document.querySelectorAll('[data-tutor-prompt]').forEach(button=>button.addEventListener('click',()=>{
+    const topic=prompt('По какой теме подготовиться?');if(!topic||!topic.trim())return;
+    const templates={
+      exam:'Включи режим подготовки к экзамену по теме «'+topic.trim()+'». Составь план повторения, объясни ключевые понятия, затем задавай вопросы по одному и проверяй мои ответы.',
+      flashcards:'Создай 10 учебных карточек по теме «'+topic.trim()+'»: вопрос или термин и краткий точный ответ.',
+      quiz:'Составь тренировочный тест из 10 вопросов по теме «'+topic.trim()+'». Задавай вопросы по одному, не показывай ответы заранее и проверяй мои ответы.'
+    };
+    $('#agentMessage').value=templates[button.dataset.tutorPrompt];activateStudyFlowTab('assistants');$('#chatForm').requestSubmit();
+  }));
+  $('#dailyGoalEnabled').addEventListener('change',event=>localStorage.setItem('studyflow-daily-goal-enabled:'+String(currentUser?.id||'guest'),String(event.target.checked)));
+  loadNotebookBookList();
+  $('#notebookBookSelect').addEventListener('change',async event=>{
+    if(notebookMode==='text')saveNotebookCurrent();else captureNotebookDrawing();
+    activeNotebookBook=event.target.value;notebookPageIndex=0;notebookUndoStack=[];await loadNotebookPages();
+  });
+  $('#notebookAddBook').addEventListener('click',async()=>{
+    if(notebookBooks.length>=20)return showToast('Достигнут лимит в 20 тетрадей');
+    const name=prompt('Название предмета или тетради:');if(!name||!name.trim())return;
+    const raw=crypto.randomUUID?crypto.randomUUID():String(Date.now()),id='book-'+raw.replace(/[^a-z0-9-]/gi,'').slice(0,40);
+    notebookBooks.push({id,name:name.trim().slice(0,48)});localStorage.setItem(notebookBooksKey(),JSON.stringify(notebookBooks));
+    activeNotebookBook=id;renderNotebookBookSelect();notebookPageIndex=0;notebookPages=[{text:'',drawing:''}];saveNotebookSoon();await loadNotebookPages();
+  });
+  $('#notebookSearch').addEventListener('keydown',event=>{
+    if(event.key!=='Enter')return;const query=event.target.value.trim().toLocaleLowerCase('ru');if(!query)return;
+    const found=notebookPages.findIndex(page=>page.text.toLocaleLowerCase('ru').includes(query));
+    if(found<0)return showToast('Совпадений в этой тетради не найдено');
+    if(notebookMode!=='text')setNotebookMode('text');notebookPageIndex=found;renderNotebookPage();
+    const area=$('#notebookText'),at=area.value.toLocaleLowerCase('ru').indexOf(query);area.focus();area.setSelectionRange(at,at+query.length);
+  });
+  $('#notebookExportPDF').addEventListener('click',()=>{
+    if(notebookMode==='text')saveNotebookCurrent();else captureNotebookDrawing();
+    const title=notebookBooks.find(book=>book.id===activeNotebookBook)?.name||'Тетрадь';
+    const pages=notebookPages.map((page,index)=>'<article><h2>Страница '+(index+1)+'</h2><pre>'+escapeHTML(page.text||'')+'</pre>'+(page.drawing?'<img src="'+page.drawing+'" alt="Рисунок страницы">':'')+'</article>').join('');
+    const win=window.open('','_blank');if(!win)return showToast('Разреши всплывающие окна для экспорта PDF');
+    win.document.write('<!doctype html><html lang="ru"><meta charset="utf-8"><title>'+escapeHTML(title)+'</title><style>body{font:15px Arial;color:#17233a;margin:24px}article{min-height:90vh;page-break-after:always}pre{white-space:pre-wrap;font:inherit;line-height:1.6}img{max-width:100%;max-height:65vh;object-fit:contain}@media print{article{break-after:page}}</style><h1>'+escapeHTML(title)+'</h1>'+pages+'</html>');
+    win.document.close();window.setTimeout(()=>win.print(),350);
+  });
+  $('#notebookImageFile').addEventListener('change',event=>{
+    const file=event.target.files?.[0];if(!file)return;
+    if(file.size>5*1024*1024||!/^image\/(png|jpeg|webp)$/.test(file.type)){showToast('Выбери PNG, JPG или WebP до 5 МБ');event.target.value='';return;}
+    const reader=new FileReader();reader.onload=()=>{
+      if(notebookMode!=='draw')setNotebookMode('draw');
+      const image=new Image();image.onload=()=>{const canvas=$('#notebookCanvas'),ctx=canvas.getContext('2d'),scale=Math.min(1,canvas.clientWidth/image.width,canvas.clientHeight/image.height);ctx.drawImage(image,8,8,image.width*scale,image.height*scale);saveNotebookCurrent();};image.src=reader.result;
+    };reader.readAsDataURL(file);event.target.value='';
+  });
+  $('#scheduleEventDate').min=localDate();
+  $('#scheduleEventForm').addEventListener('submit',event=>{
+    event.preventDefault();const title=$('#scheduleEventTitle').value.trim(),date=$('#scheduleEventDate').value,time=$('#scheduleEventTime').value||'Весь день';
+    if(!title||!date)return;
+    const item={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),title,date,time,note:'Занятие',color:$('#scheduleEventColor').value,repeat:$('#scheduleEventRepeat').value,reminder:$('#scheduleEventReminder').checked,stamp:date+'T'+(time==='Весь день'?'00:00':time)};
+    scheduleEvents.push(item);saveSchedule();renderSchedule(scheduleEvents);event.target.reset();$('#scheduleEventDate').value=localDate();$('#scheduleEventEditor').open=false;
+    if(item.reminder&&'Notification'in window&&Notification.permission==='default')Notification.requestPermission().then(()=>armScheduleReminders());else armScheduleReminders();
+    showToast('Занятие добавлено в расписание');
+  });
+  armScheduleReminders();window.renderStudyFlowProgress();
+}
+
 const STUDYFLOW_TABS=new Set(['overview','tasks','schedule','focus','assistants','notebook','community','settings','rules']);
 function activateStudyFlowTab(tab,{updateHistory=true}={}){
   if(!STUDYFLOW_TABS.has(tab))tab='overview';
@@ -2319,7 +2438,7 @@ window.addEventListener('popstate',()=>{
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();bindTutorExperience();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();bindTutorExperience();bindStudyFlowAdditions();
 renderEmbeddedAgentHistory('deadline','deadlineHelperThread');
 renderEmbeddedAgentHistory('planner','plannerHelperThread');
 renderEmbeddedAgentHistory('focus','focusHelperThread');
