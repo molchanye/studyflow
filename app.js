@@ -47,6 +47,7 @@ let focusCount = Number(localStorage.getItem(`studyflow.focus.${localDate()}`) |
 let toastHandle = null;
 let supabaseClient = null;
 let currentUser = null;
+let flashcards=[];let flashcardReviewQueue=[];let flashcardReviewPosition=0;let flashcardAnswerVisible=false;let activeFlashcardDeck="all";
 let currentProfile = null;
 let cloudReady = false;
 let workspaceSaveTimer = null;
@@ -627,6 +628,7 @@ async function activateUser(user) {
   workspaceActivation = (async () => {
     cloudReady = false;
     currentUser = user;
+    loadFlashcards();
     sharedTasks = [];
     focusCount = Number(localStorage.getItem(`studyflow.focus.${user.id}.${localDate()}`) || 0);
     try {
@@ -694,6 +696,7 @@ function deactivateUser() {
   workspaceSaveTimer = null;
   currentUser = null;
   currentProfile = null;
+  flashcards=[];flashcardReviewQueue=[];renderFlashcards();renderFlashcardReview();
   focusCount=0;
   socialFriends=[];sharedTasks=[];socialRelationships=[];
   resetFriendMessenger('Войди, чтобы отправлять сообщения друзьям.');
@@ -2339,6 +2342,50 @@ function armScheduleReminders(){
     if(delay>0&&delay<604800000){item.reminderArmed=true;window.setTimeout(()=>new Notification('StudyFlow · '+(item.title||'Занятие'),{body:'Скоро начинается занятие по расписанию.'}),delay);}
   });
 }
+
+const FLASHCARD_STORAGE_PREFIX='studyflow.flashcards.v1:';
+function flashcardStorageKey(){return FLASHCARD_STORAGE_PREFIX+String(currentUser?.id||'guest');}
+function loadFlashcards(){try{const saved=JSON.parse(localStorage.getItem(flashcardStorageKey())||'[]');flashcards=Array.isArray(saved)?saved.filter(c=>c&&typeof c.front==='string'&&typeof c.back==='string').slice(0,2000):[];}catch{flashcards=[];}renderFlashcards();}
+function saveFlashcards(){try{localStorage.setItem(flashcardStorageKey(),JSON.stringify(flashcards));renderFlashcards();}catch{showToast('Не удалось сохранить карточки. Освободи место в браузере.');}}
+function flashcardDue(card){const time=Date.parse(card.dueAt||'');return !Number.isFinite(time)||time<=Date.now();}
+function renderFlashcards(){
+ const due=flashcards.filter(flashcardDue).length,decks=new Set(flashcards.map(c=>c.deck||'Без предмета'));
+ $('#flashcardTotal').textContent=flashcards.length;$('#flashcardDue').textContent=due;$('#flashcardDecks').textContent=decks.size;$('#flashcardDueBadge').textContent=due+' К ПОВТОРЕНИЮ';
+ const filters=$('#flashcardDeckFilters');filters.innerHTML='';
+ const all=document.createElement('button');all.type='button';all.className='task-filter'+(activeFlashcardDeck==='all'?' active':'');all.dataset.flashcardDeck='all';all.textContent='Все наборы';filters.appendChild(all);
+ [...decks].sort((a,b)=>a.localeCompare(b,'ru')).forEach(name=>{const b=document.createElement('button');b.type='button';b.className='task-filter'+(activeFlashcardDeck===name?' active':'');b.dataset.flashcardDeck=name;b.textContent=name;filters.appendChild(b);});
+ const query=$('#flashcardSearch').value.trim().toLocaleLowerCase('ru'),list=$('#flashcardList');list.innerHTML='';
+ const visible=flashcards.filter(c=>(activeFlashcardDeck==='all'||(c.deck||'Без предмета')===activeFlashcardDeck)&&(!query||(c.front+' '+c.back+' '+c.deck).toLocaleLowerCase('ru').includes(query)));
+ if(!visible.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">▧</div><strong>'+(flashcards.length?'Ничего не найдено':'Пока нет карточек')+'</strong><span>'+(flashcards.length?'Измени поиск или выбери другой набор.':'Добавь первую карточку выше.')+'</span></div>';return;}
+ visible.slice(0,100).forEach(card=>{const item=document.createElement('article');item.className='flashcard-item';const head=document.createElement('div');head.className='flashcard-item-head';const deck=document.createElement('span');deck.textContent=card.deck||'Без предмета';const status=document.createElement('span');status.textContent=flashcardDue(card)?'К повторению':'Позже';head.append(deck,status);const front=document.createElement('p');front.textContent=card.front;const back=document.createElement('p');back.className='flashcard-answer-preview';back.textContent='Ответ: '+card.back;const actions=document.createElement('div');actions.className='flashcard-item-actions';const remove=document.createElement('button');remove.type='button';remove.textContent='Удалить';remove.addEventListener('click',()=>{if(confirm('Удалить эту карточку?')){flashcards=flashcards.filter(x=>x.id!==card.id);saveFlashcards();}});actions.append(remove);item.append(head,front,back,actions);list.appendChild(item);});
+}
+function startFlashcardReview(){flashcardReviewQueue=flashcards.filter(flashcardDue).sort((a,b)=>Date.parse(a.dueAt||0)-Date.parse(b.dueAt||0)).map(c=>c.id);flashcardReviewPosition=0;flashcardAnswerVisible=false;renderFlashcardReview();}
+function renderFlashcardReview(){
+ const face=$('#flashcardFace'),actions=$('#flashcardReviewActions'),title=$('#flashcardReviewTitle'),count=$('#flashcardReviewCount'),hint=$('#flashcardReviewHint'),card=flashcards.find(c=>c.id===flashcardReviewQueue[flashcardReviewPosition]);
+ count.textContent=Math.max(0,flashcardReviewQueue.length-flashcardReviewPosition)+' карточек';
+ if(!card){$('#flashcardFaceText').textContent=flashcardReviewQueue.length?'Сеанс завершён. Хорошая работа!':'Нет карточек, которые пора повторить.';face.querySelector('.flashcard-face-label').textContent='ГОТОВО';title.textContent='Повторение завершено';actions.innerHTML='<button class="button button-primary" id="flashcardStart" type="button">Повторить ещё раз</button>';$('#flashcardStart').addEventListener('click',startFlashcardReview);hint.textContent='Новые интервалы уже сохранены.';return;}
+ title.textContent=card.deck||'Учебная карточка';face.querySelector('.flashcard-face-label').textContent=flashcardAnswerVisible?'ОТВЕТ':'ВОПРОС';$('#flashcardFaceText').textContent=flashcardAnswerVisible?card.back:card.front;actions.innerHTML='';
+ if(!flashcardAnswerVisible){const reveal=document.createElement('button');reveal.className='button button-primary';reveal.type='button';reveal.textContent='Показать ответ';reveal.addEventListener('click',()=>{flashcardAnswerVisible=true;renderFlashcardReview();});actions.appendChild(reveal);hint.textContent='Попробуй вспомнить ответ до нажатия кнопки.';}
+ else{[['again','Снова'],['hard','Трудно'],['good','Хорошо'],['easy','Легко']].forEach(pair=>{const b=document.createElement('button');b.type='button';b.className='flashcard-rating';b.textContent=pair[1];b.addEventListener('click',()=>rateFlashcard(card.id,pair[0]));actions.appendChild(b);});hint.textContent='Оцени, насколько легко удалось вспомнить ответ.';}
+}
+function rateFlashcard(id,rating){
+ const card=flashcards.find(c=>c.id===id);if(!card)return;const reps=Number(card.repetitions)||0,interval=Number(card.intervalDays)||0,ease=Number(card.ease)||2.5;let next=1,newEase=ease;
+ if(rating==='again'){next=.01;newEase=Math.max(1.3,ease-.2);card.repetitions=0;}
+ else if(rating==='hard'){next=Math.max(1,interval?interval*1.2:1);newEase=Math.max(1.3,ease-.15);card.repetitions=reps+1;}
+ else if(rating==='good'){next=reps===0?1:reps===1?3:Math.max(1,interval*ease);card.repetitions=reps+1;}
+ else{next=reps===0?4:Math.max(4,interval*ease*1.3);newEase=Math.min(3.2,ease+.15);card.repetitions=reps+1;}
+ card.intervalDays=Number(next.toFixed(2));card.ease=Number(newEase.toFixed(2));card.dueAt=new Date(Date.now()+next*86400000).toISOString();card.lastReviewedAt=new Date().toISOString();saveFlashcards();flashcardReviewPosition++;flashcardAnswerVisible=false;renderFlashcardReview();
+}
+function bindFlashcards(){
+ $('#flashcardForm').addEventListener('submit',e=>{e.preventDefault();if(flashcards.length>=2000)return showToast('Достигнут лимит в 2000 карточек');const deck=$('#flashcardDeck').value.trim(),front=$('#flashcardFront').value.trim(),back=$('#flashcardBack').value.trim();if(!deck||!front||!back)return;flashcards.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),deck:deck.slice(0,48),front:front.slice(0,700),back:back.slice(0,1200),createdAt:new Date().toISOString(),dueAt:new Date().toISOString(),intervalDays:0,repetitions:0,ease:2.5});e.target.reset();activeFlashcardDeck='all';saveFlashcards();renderFlashcardReview();showToast('Карточка добавлена');});
+ $('#flashcardSearch').addEventListener('input',renderFlashcards);
+ $('#flashcardDeckFilters').addEventListener('click',e=>{const b=e.target.closest('[data-flashcard-deck]');if(!b)return;activeFlashcardDeck=b.dataset.flashcardDeck;renderFlashcards();});
+ $('#flashcardStart').addEventListener('click',startFlashcardReview);
+ $('#flashcardExport').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({format:'studyflow-flashcards-v1',cards:flashcards},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='studyflow-flashcards.json';link.click();URL.revokeObjectURL(url);});
+ $('#flashcardImport').addEventListener('change',async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;if(file.size>2*1024*1024)return showToast('Файл импорта должен быть меньше 2 МБ');try{const data=JSON.parse(await file.text()),incoming=Array.isArray(data)?data:data.cards;if(!Array.isArray(incoming))throw new Error('Формат файла не распознан');const clean=incoming.slice(0,2000).filter(c=>c&&typeof c.front==='string'&&typeof c.back==='string').map(c=>({id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),deck:String(c.deck||'Импорт').slice(0,48),front:c.front.slice(0,700),back:c.back.slice(0,1200),createdAt:c.createdAt||new Date().toISOString(),dueAt:c.dueAt||new Date().toISOString(),intervalDays:Number(c.intervalDays)||0,repetitions:Number(c.repetitions)||0,ease:Number(c.ease)||2.5}));flashcards=[...clean,...flashcards].slice(0,2000);saveFlashcards();showToast('Импортировано карточек: '+clean.length);}catch(err){showToast(err.message||'Не удалось прочитать файл');}});
+ loadFlashcards();renderFlashcardReview();
+}
+
 function bindStudyFlowAdditions(){
   window.renderStudyFlowProgress=()=>{renderStudyAnalytics();renderStudyRewards();};
   document.querySelectorAll('[data-tutor-prompt]').forEach(button=>button.addEventListener('click',()=>{
@@ -2398,7 +2445,7 @@ function bindStudyFlowAdditions(){
   armScheduleReminders();window.renderStudyFlowProgress();
 }
 
-const STUDYFLOW_TABS=new Set(['overview','tasks','schedule','focus','assistants','notebook','community','settings','rules']);
+const STUDYFLOW_TABS=new Set(['overview','tasks','schedule','focus','assistants','notebook','flashcards','community','settings','rules']);
 function activateStudyFlowTab(tab,{updateHistory=true}={}){
   if(!STUDYFLOW_TABS.has(tab))tab='overview';
   document.querySelectorAll('[data-tab-view]').forEach(view=>{
@@ -2443,7 +2490,7 @@ window.addEventListener('popstate',()=>{
 });
 $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
 $('#taskDate').min=localDate();
-bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();bindTutorExperience();bindStudyFlowAdditions();
+bindPreferenceControls();bindSocialControls();bindCustomBackgroundControls();bindNotebook();bindDesktopNotes();bindDesktopRailCollapse();bindTutorExperience();bindStudyFlowAdditions();bindFlashcards();
 renderEmbeddedAgentHistory('deadline','deadlineHelperThread');
 renderEmbeddedAgentHistory('planner','plannerHelperThread');
 renderEmbeddedAgentHistory('focus','focusHelperThread');
