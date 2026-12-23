@@ -2186,8 +2186,14 @@ function bindTutorExperience(){
   toggle.addEventListener('change',()=>{tutorVoiceEnabled=toggle.checked;localStorage.setItem('studyflow-tutor-voice',String(tutorVoiceEnabled));if(!tutorVoiceEnabled&&'speechSynthesis'in window)window.speechSynthesis.cancel();if(tutorVoiceEnabled&& !('speechSynthesis'in window))showToast('Озвучка не поддерживается этим браузером');});
   $('#tutorVoiceStop').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel();});
   const button=$('#tutorFullscreen'),chat=$('.agent-chat');
-  button.addEventListener('click',async()=>{try{if(!document.fullscreenElement){if(chat.requestFullscreen)await chat.requestFullscreen();else showToast('Полноэкранный режим не поддерживается');}else await document.exitFullscreen();}catch(error){showToast('Не удалось открыть полноэкранный режим');}});
-  document.addEventListener('fullscreenchange',()=>{button.textContent=document.fullscreenElement===chat?'⤢ Свернуть экран':'⛶ На весь экран';});
+  const setExpanded=expanded=>{
+    chat.classList.toggle('tutor-expanded',expanded);
+    button.textContent=expanded?'⤢ Свернуть чат':'⛶ Увеличить чат';
+    button.setAttribute('aria-expanded',String(expanded));
+    if(expanded)$('#agentMessage').focus();
+  };
+  button.addEventListener('click',()=>setExpanded(!chat.classList.contains('tutor-expanded')));
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&chat.classList.contains('tutor-expanded'))setExpanded(false);});
 }
 $('#chatForm').addEventListener('submit', async event => {
   event.preventDefault();
